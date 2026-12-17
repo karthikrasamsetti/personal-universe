@@ -116,6 +116,7 @@ export function PulseClient({
   const [briefing, setBriefing] = useState<Briefing | null>(initialBriefing);
   const [location, setLocation] = useState(defaultLocation);
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [selectedSource, setSelectedSource] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
   const [aiWarning, setAiWarning] = useState<string | null>(null);
 
@@ -242,10 +243,16 @@ export function PulseClient({
     "tech",
   ];
 
-  const filteredNews =
-    selectedCategory === "all"
-      ? news
-      : news.filter((n) => n.category === selectedCategory);
+  const availableSources = Array.from(
+    new Set(news.map((n) => n.source).filter(Boolean))
+  ).slice(0, 10);
+
+  const filteredNews = news.filter((n) => {
+    if (selectedCategory !== "all" && n.category !== selectedCategory)
+      return false;
+    if (selectedSource !== "all" && n.source !== selectedSource) return false;
+    return true;
+  });
 
   const leadStory = filteredNews[0] ?? null;
   const remainingStories = filteredNews.slice(1);
@@ -462,25 +469,62 @@ export function PulseClient({
             )}
           </section>
 
-          {/* Category Filter Pills */}
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition",
-                  selectedCategory === cat
-                    ? "border-amber-400 bg-amber-400 text-zinc-950"
-                    : "surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                )}
-              >
-                {cat === "all"
-                  ? `All (${news.length})`
-                  : CATEGORY_META[cat]?.label ?? cat}
-              </button>
-            ))}
+          {/* Category & Trusted Source Filters */}
+          <div className="space-y-2">
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={cn(
+                    "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition",
+                    selectedCategory === cat
+                      ? "border-amber-400 bg-amber-400 text-zinc-950"
+                      : "surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  )}
+                >
+                  {cat === "all"
+                    ? `All (${news.length})`
+                    : CATEGORY_META[cat]?.label ?? cat}
+                </button>
+              ))}
+            </div>
+
+            {availableSources.length > 1 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Sources:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSource("all")}
+                  className={cn(
+                    "shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold",
+                    selectedSource === "all"
+                      ? "bg-emerald-400/20 text-emerald-400"
+                      : "surface-elevated text-[var(--text-muted)]"
+                  )}
+                >
+                  All
+                </button>
+                {availableSources.map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => setSelectedSource(src)}
+                    className={cn(
+                      "shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold",
+                      selectedSource === src
+                        ? "bg-emerald-400/20 text-emerald-400"
+                        : "surface-elevated text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                    )}
+                  >
+                    {src}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Lead Story */}

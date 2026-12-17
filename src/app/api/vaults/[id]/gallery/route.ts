@@ -9,6 +9,7 @@ const AddPhotoSchema = z.object({
   url: z.string().min(1),
   caption: z.string().default(""),
   setAsCover: z.boolean().default(false),
+  setAsAvatar: z.boolean().default(false),
 });
 
 export async function GET(request: Request) {
@@ -23,13 +24,13 @@ export async function GET(request: Request) {
     return NextResponse.json({ results: [] });
   }
 
-  try {
-    // Search Wikipedia opensearch first to find matching article, then pull media-list HD images
-    const results: Array<{ url: string; caption: string; source: string }> = [];
-    const seen = new Set<string>();
+  const results: Array<{ url: string; caption: string; source: string }> = [];
+  const seen = new Set<string>();
 
+  // 1. Wikipedia multi-article HD media-list search
+  try {
     const wikiSearchRes = await fetch(
-      `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=3&format=json`,
+      `https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(q)}&limit=4&format=json`,
       { headers: { "User-Agent": "PersonalUniverseApp/1.0" } }
     );
 
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
       const data = await wikiSearchRes.json();
       const titles: string[] = Array.isArray(data?.[1]) ? data[1] : [];
 
-      for (const title of titles.slice(0, 2)) {
+      for (const title of titles.slice(0, 4)) {
         const mediaRes = await fetch(
           `https://en.wikipedia.org/api/rest_v1/page/media-list/${encodeURIComponent(title.replace(/\s+/g, "_"))}`,
           { headers: { "User-Agent": "PersonalUniverseApp/1.0" } }
@@ -68,18 +69,41 @@ export async function GET(request: Request) {
             .trim()
             .slice(0, 120);
 
-          results.push({ url, caption, source: title });
-          if (results.length >= 12) break;
+          results.push({ url, caption, source: `Wikipedia · ${title}` });
+          if (results.length >= 16) break;
         }
-        if (results.length >= 12) break;
+        if (results.length >= 16) break;
       }
     }
-
-    return NextResponse.json({ results });
   } catch (err) {
-    console.error("[Gallery Search] Error:", err);
-    return NextResponse.json({ results: [] });
+    console.warn("[Gallery Wikipedia] Error:", err);
   }
+
+  // 2. Openverse public domain / CC high-res photo search
+  try {
+    const ovRes = await fetch(
+      `https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=10`,
+      { headers: { "User-Agent": "PersonalUniverseApp/1.0" } }
+    );
+    if (ovRes.ok) {
+      const ovData = await ovRes.json();
+      const ovItems = Array.isArray(ovData?.results) ? ovData.results : [];
+      for (const item of ovItems) {
+        const url = String(item.url || item.thumbnail || "");
+        if (!url || seen.has(url)) continue;
+        seen.add(url);
+        results.push({
+          url,
+          caption: String(item.title || q).slice(0, 120),
+          source: `Openverse · ${item.source || "HD"}`,
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("[Gallery Openverse] Error:", err);
+  }
+
+  return NextResponse.json({ results: results.slice(0, 24) });
 }
 
 export async function POST(
@@ -116,6 +140,7 @@ export async function POST(
     .update(interestVaults)
     .set({
       coverUrl: parsed.setAsCover ? parsed.url : vault.coverUrl,
+      imageUrl: parsed.setAsAvatar ? parsed.url : vault.imageUrl,
       metadata: {
         ...vault.metadata,
         gallery: nextGallery,

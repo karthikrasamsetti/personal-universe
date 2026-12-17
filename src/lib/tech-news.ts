@@ -1,7 +1,7 @@
 import { desc } from "drizzle-orm";
 import { getDb } from "@/db";
 import { techArticles } from "@/db/schema";
-import { fetchGoogleNewsRss } from "@/lib/rss";
+import { fetchGoogleNewsRss, fetchRssFeed } from "@/lib/rss";
 
 type NormalizedTechItem = {
   title: string;
@@ -121,15 +121,37 @@ async function fetchAiTechRss(): Promise<NormalizedTechItem[]> {
   }));
 }
 
+async function fetchTrustedTechBlogs(): Promise<NormalizedTechItem[]> {
+  const [tcItems, vercelItems, mitAi] = await Promise.all([
+    fetchRssFeed("https://techcrunch.com/category/artificial-intelligence/feed/", "TechCrunch AI", 6),
+    fetchRssFeed("https://vercel.com/atom", "Vercel Blog", 6),
+    fetchRssFeed("https://www.technologyreview.com/topic/artificial-intelligence/feed", "MIT Tech Review", 5),
+  ]);
+
+  return [...tcItems, ...vercelItems, ...mitAi].map((it) => ({
+    title: it.title,
+    url: it.url,
+    source: it.source,
+    topic: classifyTopic(`${it.title} ${it.summary}`),
+    summary: it.summary,
+    score: 80,
+    tags: [it.source, classifyTopic(it.title)],
+    publishedAt: it.publishedAt,
+  }));
+}
+
 export async function refreshTechNews() {
   const db = getDb();
-  const [hn, devto, rss] = await Promise.all([
+  const [hn, devto, rss, trusted] = await Promise.all([
     fetchHackerNewsTop(),
     fetchDevToArticles(),
     fetchAiTechRss(),
+    fetchTrustedTechBlogs(),
   ]);
 
-  const combined = [...hn, ...devto, ...rss].filter((x) => Boolean(x.url));
+  const combined = [...hn, ...devto, ...rss, ...trusted].filter((x) =>
+    Boolean(x.url)
+  );
   let insertedCount = 0;
 
   for (const item of combined) {

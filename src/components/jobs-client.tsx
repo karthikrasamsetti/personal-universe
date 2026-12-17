@@ -13,6 +13,7 @@ import {
   Bookmark,
   CheckCircle2,
   Trash2,
+  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
@@ -50,6 +51,41 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
   const [url, setUrl] = useState("");
   const [salary, setSalary] = useState("");
   const [notes, setNotes] = useState("");
+
+  // Job Fit & Interview Prep Coach
+  const [skillsInput, setSkillsInput] = useState(
+    "TypeScript, React, Next.js, Node.js, Postgres, AI Agents, RAG, Tailwind"
+  );
+  const [coachingJob, setCoachingJob] = useState<JobListing | null>(null);
+  const [coachLoading, setCoachLoading] = useState(false);
+  const [coachResult, setCoachResult] = useState<{
+    mode: string;
+    coach: {
+      matchScore: number;
+      strengths: string[];
+      gapsToReview: string[];
+      interviewQuestions: string[];
+      pitchSummary: string;
+    };
+  } | null>(null);
+
+  async function handleOpenCoach(job: JobListing) {
+    setCoachingJob(job);
+    setCoachResult(null);
+    setCoachLoading(true);
+    try {
+      const res = await fetch("/api/jobs/coach", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobId: job.id, skills: skillsInput }),
+      });
+      if (res.ok) {
+        setCoachResult(await res.json());
+      }
+    } finally {
+      setCoachLoading(false);
+    }
+  }
 
   async function handleSyncJobs() {
     setSyncing(true);
@@ -345,14 +381,23 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
                   </button>
                 </div>
 
-                <a
-                  href={job.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-amber-400 hover:underline"
-                >
-                  Apply / View <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenCoach(job)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-400 hover:bg-amber-400/25"
+                  >
+                    <Sparkles className="h-3 w-3" /> Fit &amp; Prep
+                  </button>
+                  <a
+                    href={job.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-amber-400 hover:underline"
+                  >
+                    Apply <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
               </div>
             </div>
           ))}
@@ -430,6 +475,113 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
                 Save Role
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Job Fit & Interview Prep Coach Modal */}
+      {coachingJob && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          onClick={() => setCoachingJob(null)}
+        >
+          <div
+            className="surface-card max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div>
+                <p className="text-[11px] font-bold uppercase text-amber-400">
+                  Job Fit &amp; Interview Prep Coach
+                </p>
+                <h2 className="text-base font-bold text-[var(--text-primary)]">
+                  {coachingJob.title} · {coachingJob.company}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCoachingJob(null)}
+                className="rounded-lg p-1 text-[var(--text-muted)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mb-4 flex gap-2">
+              <input
+                type="text"
+                value={skillsInput}
+                onChange={(e) => setSkillsInput(e.target.value)}
+                placeholder="Your core skills..."
+                className="surface-elevated flex-1 rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <button
+                type="button"
+                onClick={() => handleOpenCoach(coachingJob)}
+                className="rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950"
+              >
+                Re-score
+              </button>
+            </div>
+
+            {coachLoading ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-xs text-[var(--text-secondary)]">
+                <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
+                Analyzing role fit &amp; interview prep...
+              </div>
+            ) : coachResult ? (
+              <div className="space-y-4 text-xs">
+                <div className="surface-elevated flex items-center justify-between rounded-2xl p-4">
+                  <span className="font-bold text-[var(--text-primary)]">
+                    Estimated Fit Score ({coachResult.mode})
+                  </span>
+                  <span className="rounded-full bg-emerald-400/20 px-3 py-1 text-sm font-extrabold text-emerald-400">
+                    {coachResult.coach.matchScore}%
+                  </span>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="surface-elevated rounded-2xl p-4">
+                    <p className="mb-2 font-bold text-emerald-400">Strengths</p>
+                    <ul className="list-disc space-y-1 pl-4 text-[var(--text-secondary)]">
+                      {coachResult.coach.strengths.map((s, i) => (
+                        <li key={i}>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="surface-elevated rounded-2xl p-4">
+                    <p className="mb-2 font-bold text-amber-400">
+                      Focus Before Applying
+                    </p>
+                    <ul className="list-disc space-y-1 pl-4 text-[var(--text-secondary)]">
+                      {coachResult.coach.gapsToReview.map((g, i) => (
+                        <li key={i}>{g}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="surface-elevated rounded-2xl p-4">
+                  <p className="mb-2 font-bold text-sky-400">
+                    Likely Interview Questions
+                  </p>
+                  <ul className="list-disc space-y-1.5 pl-4 text-[var(--text-secondary)]">
+                    {coachResult.coach.interviewQuestions.map((q, i) => (
+                      <li key={i}>{q}</li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="surface-elevated rounded-2xl p-4">
+                  <p className="mb-1.5 font-bold text-[var(--text-primary)]">
+                    Quick Intro Pitch
+                  </p>
+                  <p className="text-[var(--text-secondary)]">
+                    {coachResult.coach.pitchSummary}
+                  </p>
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
       )}

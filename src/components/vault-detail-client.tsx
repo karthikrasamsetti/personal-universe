@@ -94,6 +94,8 @@ export function VaultDetailClient({
   const [webSearchOpen, setWebSearchOpen] = useState(false);
   const [webQuery, setWebQuery] = useState(vault.name);
   const [searchingWeb, setSearchingWeb] = useState(false);
+  const [pasteImageUrl, setPasteImageUrl] = useState("");
+  const [pasteCaption, setPasteCaption] = useState("");
   const [webResults, setWebResults] = useState<
     Array<{ url: string; caption: string; source: string }>
   >([]);
@@ -220,18 +222,23 @@ export function VaultDetailClient({
   async function handleAddToGallery(
     url: string,
     caption: string,
-    setAsCover = false
+    setAsCover = false,
+    setAsAvatar = false
   ) {
     const res = await fetch(`/api/vaults/${vault.id}/gallery`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url, caption, setAsCover }),
+      body: JSON.stringify({ url, caption, setAsCover, setAsAvatar }),
     });
     const data = await res.json();
     if (data.vault) {
       setVault(data.vault);
       toast.success(
-        setAsCover ? "Added & set as Cover Banner!" : "Added to HD Gallery!"
+        setAsAvatar
+          ? "Added & set as Profile Avatar!"
+          : setAsCover
+            ? "Added & set as Cover Banner!"
+            : "Added to HD Gallery!"
       );
     }
   }
@@ -852,9 +859,9 @@ export function VaultDetailClient({
             className="surface-card max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-[var(--text-primary)]">
-                Find Real HD Photos from Wikipedia / Wikimedia
+                Find Real HD Photos (Wikipedia, Openverse &amp; Google Images)
               </h2>
               <button
                 type="button"
@@ -865,7 +872,7 @@ export function VaultDetailClient({
               </button>
             </div>
 
-            <form onSubmit={handleSearchWebImages} className="mb-5 flex gap-2">
+            <form onSubmit={handleSearchWebImages} className="mb-3 flex gap-2">
               <input
                 type="text"
                 value={webQuery}
@@ -887,6 +894,67 @@ export function VaultDetailClient({
               </button>
             </form>
 
+            {/* Direct Google Images & Wikimedia Launchers + Paste Any Image URL */}
+            <div className="surface-elevated mb-5 space-y-3 rounded-2xl p-3.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold text-[var(--text-secondary)]">
+                  Want even more HD shots? Open directly &amp; paste any image URL:
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(webQuery || vault.name)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl bg-sky-500/20 px-3 py-1 font-bold text-sky-300 hover:bg-sky-500/30"
+                  >
+                    Google Images <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <a
+                    href={`https://commons.wikimedia.org/w/index.php?search=${encodeURIComponent(webQuery || vault.name)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-xl bg-emerald-500/20 px-3 py-1 font-bold text-emerald-300 hover:bg-emerald-500/30"
+                  >
+                    Wikimedia Commons <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="url"
+                  value={pasteImageUrl}
+                  onChange={(e) => setPasteImageUrl(e.target.value)}
+                  placeholder="Paste any HD image URL (https://...)"
+                  className="surface-card flex-1 rounded-xl px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                />
+                <input
+                  type="text"
+                  value={pasteCaption}
+                  onChange={(e) => setPasteCaption(e.target.value)}
+                  placeholder="Caption (optional)"
+                  className="surface-card w-40 rounded-xl px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!pasteImageUrl.trim()) return;
+                    handleAddToGallery(
+                      pasteImageUrl.trim(),
+                      pasteCaption.trim() || vault.name,
+                      false,
+                      false
+                    );
+                    setPasteImageUrl("");
+                    setPasteCaption("");
+                  }}
+                  className="rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-zinc-950"
+                >
+                  + Add URL
+                </button>
+              </div>
+            </div>
+
             {webResults.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
                 {webResults.map((item) => (
@@ -900,10 +968,13 @@ export function VaultDetailClient({
                       className="h-36 w-full object-cover object-top"
                     />
                     <div className="space-y-2 p-3">
+                      <p className="text-[10px] font-bold uppercase text-amber-400">
+                        {item.source}
+                      </p>
                       <p className="line-clamp-2 text-[11px] text-[var(--text-secondary)]">
                         {item.caption}
                       </p>
-                      <div className="flex gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
                         <button
                           type="button"
                           onClick={() =>
@@ -918,9 +989,18 @@ export function VaultDetailClient({
                           onClick={() =>
                             handleAddToGallery(item.url, item.caption, true)
                           }
-                          className="surface-card rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-[var(--text-primary)]"
+                          className="surface-card rounded-xl px-2 py-1.5 text-[10px] font-semibold text-[var(--text-primary)]"
                         >
-                          Set Cover
+                          Cover
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAddToGallery(item.url, item.caption, false, true)
+                          }
+                          className="surface-card rounded-xl px-2 py-1.5 text-[10px] font-semibold text-emerald-400"
+                        >
+                          Avatar
                         </button>
                       </div>
                     </div>

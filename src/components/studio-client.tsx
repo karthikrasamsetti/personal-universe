@@ -15,10 +15,12 @@ import {
   ChevronLeft,
   ChevronRight,
   X,
+  Brain,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
 import { ImageUploader } from "@/components/image-uploader";
+import { VoiceMicButton } from "@/components/voice-mic-button";
 import type { TeachingOutline } from "@/db/schema";
 
 export type NotePost = {
@@ -68,6 +70,9 @@ export function StudioClient({
   const [aiWarning, setAiWarning] = useState<string | null>(null);
   const [deckPost, setDeckPost] = useState<NotePost | null>(null);
   const [slideIdx, setSlideIdx] = useState(0);
+  const [quizPost, setQuizPost] = useState<NotePost | null>(null);
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizRevealed, setQuizRevealed] = useState(false);
 
   const deckSlides = deckPost?.teachingOutline
     ? [
@@ -272,16 +277,23 @@ export function StudioClient({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-emerald-300">
-            <input
-              type="checkbox"
-              checked={generateOutline}
-              onChange={(e) => setGenerateOutline(e.target.checked)}
-              className="rounded border-white/20 bg-white/5"
+          <div className="flex flex-wrap items-center gap-3">
+            <VoiceMicButton
+              onTranscript={(text) =>
+                setContent((prev) => (prev ? `${prev} ${text}` : text))
+              }
             />
-            <BookOpen className="h-3.5 w-3.5" />
-            Also generate a structured Teaching Lesson Outline with AI
-          </label>
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-emerald-300">
+              <input
+                type="checkbox"
+                checked={generateOutline}
+                onChange={(e) => setGenerateOutline(e.target.checked)}
+                className="rounded border-white/20 bg-white/5"
+              />
+              <BookOpen className="h-3.5 w-3.5" />
+              Generate Teaching Lesson Outline
+            </label>
+          </div>
 
           <button
             type="submit"
@@ -432,6 +444,18 @@ export function StudioClient({
                       <Presentation className="h-3 w-3" />
                       Present Slides
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuizPost(post);
+                        setQuizIdx(0);
+                        setQuizRevealed(false);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1 text-[11px] font-bold text-zinc-950 hover:bg-amber-300"
+                    >
+                      <Brain className="h-3 w-3" />
+                      Rehearse
+                    </button>
                   </div>
                 </div>
 
@@ -558,6 +582,111 @@ export function StudioClient({
             >
               Next <ChevronRight className="h-4 w-4" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive Teaching Rehearsal / Quiz Modal */}
+      {quizPost && quizPost.teachingOutline?.sections && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          onClick={() => setQuizPost(null)}
+        >
+          <div
+            className="surface-card w-full max-w-xl rounded-3xl p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-400">
+                <Brain className="h-4 w-4" />
+                Teaching Rehearsal Card {quizIdx + 1} /{" "}
+                {quizPost.teachingOutline.sections.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => setQuizPost(null)}
+                className="rounded-lg p-1 text-[var(--text-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const sec = quizPost.teachingOutline!.sections![quizIdx];
+              if (!sec) return null;
+              return (
+                <div className="space-y-4">
+                  <div className="surface-elevated rounded-2xl p-5">
+                    <p className="text-[11px] uppercase tracking-wider text-[var(--text-muted)]">
+                      Explain this section out loud before revealing:
+                    </p>
+                    <h3 className="mt-1.5 text-lg font-bold text-[var(--text-primary)]">
+                      {sec.heading}
+                    </h3>
+                  </div>
+
+                  {quizRevealed ? (
+                    <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+                      <p className="mb-2 text-xs font-bold text-emerald-300">
+                        Key Points to Cover:
+                      </p>
+                      <ul className="list-disc space-y-1.5 pl-4 text-xs text-[var(--text-primary)]">
+                        {sec.keyPoints.map((kp, i) => (
+                          <li key={i}>{kp}</li>
+                        ))}
+                      </ul>
+                      {sec.exampleIdea && (
+                        <p className="mt-2.5 text-xs text-amber-300">
+                          Demo idea: {sec.exampleIdea}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setQuizRevealed(true)}
+                      className="w-full rounded-2xl bg-amber-400 py-3 text-xs font-bold text-zinc-950"
+                    >
+                      Reveal Key Points
+                    </button>
+                  )}
+
+                  <div className="flex justify-between pt-2">
+                    <button
+                      type="button"
+                      disabled={quizIdx === 0}
+                      onClick={() => {
+                        setQuizIdx((i) => Math.max(0, i - 1));
+                        setQuizRevealed(false);
+                      }}
+                      className="surface-elevated rounded-xl px-4 py-2 text-xs font-semibold text-[var(--text-primary)] disabled:opacity-40"
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const total =
+                          quizPost.teachingOutline!.sections!.length;
+                        if (quizIdx + 1 >= total) {
+                          setQuizPost(null);
+                          toast.success("Rehearsal complete — ready to teach!");
+                        } else {
+                          setQuizIdx((i) => i + 1);
+                          setQuizRevealed(false);
+                        }
+                      }}
+                      className="rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-zinc-950"
+                    >
+                      {quizIdx + 1 >=
+                      quizPost.teachingOutline!.sections!.length
+                        ? "Finish Rehearsal"
+                        : "Next Card →"}
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}
