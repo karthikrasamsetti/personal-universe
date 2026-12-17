@@ -18,6 +18,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ImageUploader } from "@/components/image-uploader";
+import { MarkdownView } from "@/components/markdown-view";
 
 type WeeklyReviewData = {
   headline: string;
@@ -300,8 +301,8 @@ export function JourneyClient({
             </div>
           </div>
 
-          <div className="surface-elevated mt-4 whitespace-pre-wrap rounded-2xl p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
-            {weeklyReview.summaryMarkdown}
+          <div className="surface-elevated mt-4 rounded-2xl p-4">
+            <MarkdownView content={weeklyReview.summaryMarkdown} />
           </div>
         </div>
       )}

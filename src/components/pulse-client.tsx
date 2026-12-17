@@ -20,12 +20,14 @@ import {
   Plus,
   Flame,
   BookmarkCheck,
+  Trophy,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CATEGORY_META, cn, formatRelativeDate } from "@/lib/utils";
 import type { BriefingHighlight } from "@/db/schema";
 import type { WeatherSnapshot } from "@/lib/weather";
 import { ActivityHeatmap } from "@/components/activity-heatmap";
+import { MarkdownView } from "@/components/markdown-view";
 import {
   CountdownWidget,
   type CountdownEvent,
@@ -404,6 +406,79 @@ export function PulseClient({
         })}
       </section>
 
+      {/* Matchday & Sports Radar */}
+      <section className="grid gap-3 md:grid-cols-3">
+        {[
+          {
+            category: "cricket",
+            label: "Cricket · India & MI",
+            href: "/vaults/mumbai-indians-ipl",
+            accent: "text-amber-400",
+          },
+          {
+            category: "kabaddi",
+            label: "Kabaddi · PKL & India",
+            href: "/vaults/team-india-pkl-kabaddi",
+            accent: "text-emerald-400",
+          },
+          {
+            category: "football",
+            label: "Football · Barça & Messi",
+            href: "/vaults/fc-barcelona",
+            accent: "text-sky-400",
+          },
+        ].map((board) => {
+          const items = news
+            .filter((n) => n.category === board.category)
+            .slice(0, 2);
+          return (
+            <div key={board.category} className="surface-card rounded-2xl p-4">
+              <div className="mb-2.5 flex items-center justify-between">
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider",
+                    board.accent
+                  )}
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  {board.label}
+                </span>
+                <Link
+                  href={board.href}
+                  className="text-[11px] text-[var(--text-muted)] hover:text-amber-400"
+                >
+                  Vault →
+                </Link>
+              </div>
+              {items.length === 0 ? (
+                <p className="text-[11px] text-[var(--text-muted)]">
+                  Click Refresh Pulse for latest matchday stories.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {items.map((it) => (
+                    <a
+                      key={it.id}
+                      href={it.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="surface-elevated block rounded-xl p-2.5 transition hover:border-amber-400/40"
+                    >
+                      <p className="line-clamp-2 text-[11px] font-semibold leading-snug text-[var(--text-primary)]">
+                        {it.title}
+                      </p>
+                      <p className="mt-1 text-[10px] text-[var(--text-muted)]">
+                        {it.source} · {formatRelativeDate(it.publishedAt)}
+                      </p>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </section>
+
       {aiWarning && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-300">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -435,9 +510,7 @@ export function PulseClient({
                 <h2 className="text-xl font-bold text-[var(--text-primary)]">
                   {briefing.headline}
                 </h2>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
-                  {briefing.summaryMarkdown}
-                </p>
+                <MarkdownView content={briefing.summaryMarkdown} />
                 <div className="grid gap-3 sm:grid-cols-2">
                   {briefing.teachingPrompt && (
                     <div className="surface-elevated rounded-2xl p-3.5">

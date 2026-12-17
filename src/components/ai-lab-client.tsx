@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AVAILABLE_MODELS, DEFAULT_CHAT_MODEL } from "@/lib/ai-constants";
 import { cn } from "@/lib/utils";
+import { MarkdownView } from "@/components/markdown-view";
 
 const STARTER_PROMPTS = [
   "Search my second brain for what I have on Pawan Kalyan and Janasena",
@@ -156,10 +157,12 @@ export function AiLabClient({
               >
                 {message.parts.map((part, idx) => {
                   if (part.type === "text") {
-                    return (
+                    return message.role === "user" ? (
                       <div key={idx} className="whitespace-pre-line">
                         {part.text}
                       </div>
+                    ) : (
+                      <MarkdownView key={idx} content={part.text} />
                     );
                   }
 

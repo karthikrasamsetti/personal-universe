@@ -61,6 +61,21 @@ export const TRUSTED_RSS_FEEDS: TrustedFeed[] = [
     url: "https://www.thehindu.com/news/national/andhra-pradesh/feeder/default.rss",
     keywordFilter: /(janasena|pawan kalyan|andhra|assembly|deputy cm|kakinada|amaravati)/i,
   },
+  {
+    source: "Cricket Matchday",
+    category: "cricket",
+    url: "https://news.google.com/rss/search?q=India+cricket+OR+Mumbai+Indians+IPL+match+score+schedule&hl=en-IN&gl=IN&ceid=IN:en",
+  },
+  {
+    source: "PKL & Kabaddi Radar",
+    category: "kabaddi",
+    url: "https://news.google.com/rss/search?q=Pro+Kabaddi+League+OR+India+kabaddi+match+schedule&hl=en-IN&gl=IN&ceid=IN:en",
+  },
+  {
+    source: "Barca Matchday",
+    category: "football",
+    url: "https://news.google.com/rss/search?q=FC+Barcelona+OR+Lionel+Messi+match+result+fixture&hl=en-IN&gl=IN&ceid=IN:en",
+  },
 ];
 
 function stripHtml(html: string): string {

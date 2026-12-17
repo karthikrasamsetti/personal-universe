@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
 import { ImageUploader } from "@/components/image-uploader";
 import { VoiceMicButton } from "@/components/voice-mic-button";
+import { MarkdownView } from "@/components/markdown-view";
 import type { TeachingOutline } from "@/db/schema";
 
 export type NotePost = {
@@ -409,9 +410,9 @@ export function StudioClient({
               <h2 className="mt-3 text-lg font-bold text-[var(--text-primary)]">{post.title}</h2>
             )}
 
-            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
-              {post.content}
-            </p>
+            <div className="mt-2">
+              <MarkdownView content={post.content} />
+            </div>
 
             {post.imageUrl && (
               <img

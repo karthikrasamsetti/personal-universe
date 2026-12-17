@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
+  ArrowUp,
+  ArrowDown,
   Archive,
   Edit3,
   Plus,
@@ -261,6 +263,25 @@ export function VaultDetailClient({
         toast.success("Milestone removed");
       } else {
         toast.error(data.error ?? "Could not remove milestone");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleMoveMilestone(eventId: number, direction: "up" | "down") {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/vaults/${vault.id}/timeline`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventId, direction }),
+      });
+      const data = await res.json();
+      if (res.ok && data.timeline) {
+        setTimeline(data.timeline);
+      } else {
+        toast.error(data.error ?? "Could not reorder milestone");
       }
     } finally {
       setSaving(false);
@@ -814,6 +835,24 @@ export function VaultDetailClient({
                             </span>
                           </div>
                           <div className="flex items-center gap-1 opacity-80 transition group-hover:opacity-100">
+                            <button
+                              type="button"
+                              onClick={() => handleMoveMilestone(ev.id, "up")}
+                              disabled={saving || index === 0}
+                              aria-label="Move milestone earlier"
+                              className="surface-elevated rounded-lg p-1.5 text-[var(--text-muted)] hover:text-amber-400 disabled:opacity-30"
+                            >
+                              <ArrowUp className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleMoveMilestone(ev.id, "down")}
+                              disabled={saving || index === timeline.length - 1}
+                              aria-label="Move milestone later"
+                              className="surface-elevated rounded-lg p-1.5 text-[var(--text-muted)] hover:text-amber-400 disabled:opacity-30"
+                            >
+                              <ArrowDown className="h-3 w-3" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => startEditMilestone(ev)}

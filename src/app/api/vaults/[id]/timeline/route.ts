@@ -88,3 +88,65 @@ export async function DELETE(
 
   return NextResponse.json({ timeline });
 }
+
+const ReorderSchema = z.object({
+  eventId: z.number().int().positive(),
+  direction: z.enum(["up", "down"]),
+});
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const session = await getSessionOrNull();
+  if (!session) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const { id } = await context.params;
+  const parsed = ReorderSchema.safeParse(await req.json());
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid reorder payload" },
+      { status: 400 }
+    );
+  }
+
+  const db = getDb();
+  const rows = await db
+    .select()
+    .from(timelineEvents)
+    .where(eq(timelineEvents.vaultId, id))
+    .orderBy(asc(timelineEvents.sortOrder), asc(timelineEvents.id));
+
+  const idx = rows.findIndex((r) => r.id === parsed.data.eventId);
+  if (idx === -1) {
+    return NextResponse.json({ error: "Milestone not found" }, { status: 404 });
+  }
+
+  const swapIdx = parsed.data.direction === "up" ? idx - 1 : idx + 1;
+  if (swapIdx >= 0 && swapIdx < rows.length) {
+    const reordered = [...rows];
+    const [moved] = reordered.splice(idx, 1);
+    reordered.splice(swapIdx, 0, moved);
+
+    await Promise.all(
+      reordered.map((item, position) =>
+        db
+          .update(timelineEvents)
+          .set({ sortOrder: position + 1 })
+          .where(
+            and(eq(timelineEvents.id, item.id), eq(timelineEvents.vaultId, id))
+          )
+      )
+    );
+  }
+
+  const timeline = await db
+    .select()
+    .from(timelineEvents)
+    .where(eq(timelineEvents.vaultId, id))
+    .orderBy(asc(timelineEvents.sortOrder), asc(timelineEvents.id));
+
+  return NextResponse.json({ timeline });
+}
