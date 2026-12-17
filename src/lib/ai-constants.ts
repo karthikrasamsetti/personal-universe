@@ -18,8 +18,8 @@ export const AVAILABLE_MODELS = [
     tier: "Editorial & Code",
   },
   {
-    id: "openai/gpt-6.3-astra",
-    label: "GPT-6.3 Astra",
+    id: "openai/gpt-6-astra",
+    label: "GPT-6 Astra",
     tier: "Deep Synthesis",
   },
 ] as const;
