@@ -1,8 +1,15 @@
 import { embed, generateText, Output } from "ai";
-import { sql, desc } from "drizzle-orm";
+import { sql, desc, ilike, or, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { knowledgeVectors } from "@/db/schema";
+import {
+  interestVaults,
+  journeyEntries,
+  knowledgeVectors,
+  newsItems,
+  notesPosts,
+  timelineEvents,
+} from "@/db/schema";
 
 export const DEFAULT_CHAT_MODEL = "google/gemini-4-hydrogen";
 export const FAST_MODEL = "google/gemini-4-neon-fast";
@@ -147,25 +154,214 @@ export async function searchKnowledgeBase(
     }
   }
 
-  // Keyword fallback when vector index isn't populated yet or AI Gateway key isn't active
-  const pattern = `%${query.trim().split(/\s+/).slice(0, 3).join("%")}%`;
-  const keywordRows = await db
-    .select({
-      id: knowledgeVectors.id,
-      sourceType: knowledgeVectors.sourceType,
-      sourceId: knowledgeVectors.sourceId,
-      title: knowledgeVectors.title,
-      content: knowledgeVectors.content,
-      metadata: knowledgeVectors.metadata,
-    })
-    .from(knowledgeVectors)
-    .where(
-      sql`${knowledgeVectors.title} ILIKE ${pattern} OR ${knowledgeVectors.content} ILIKE ${pattern}`
-    )
-    .limit(limit);
+  // Keyword fallback across live SQL tables + any existing vector rows
+  const stopWords = new Set([
+    "what",
+    "have",
+    "about",
+    "from",
+    "with",
+    "that",
+    "this",
+    "your",
+    "mine",
+    "find",
+    "search",
+    "show",
+    "tell",
+    "latest",
+    "news",
+    "my",
+    "for",
+    "and",
+    "the",
+    "on",
+    "in",
+    "to",
+    "of",
+    "is",
+  ]);
+  const tokens = query
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !stopWords.has(w))
+    .slice(0, 4);
+
+  const primaryToken = tokens[0] ?? query.trim();
+  const pattern = `%${primaryToken}%`;
+  const altPattern = tokens[1] ? `%${tokens[1]}%` : pattern;
+
+  const [keywordRows, vaults, timelines, journeys, posts, news] =
+    await Promise.all([
+      db
+        .select({
+          id: knowledgeVectors.id,
+          sourceType: knowledgeVectors.sourceType,
+          sourceId: knowledgeVectors.sourceId,
+          title: knowledgeVectors.title,
+          content: knowledgeVectors.content,
+          metadata: knowledgeVectors.metadata,
+        })
+        .from(knowledgeVectors)
+        .where(
+          or(
+            ilike(knowledgeVectors.title, pattern),
+            ilike(knowledgeVectors.content, pattern)
+          )
+        )
+        .limit(limit),
+      db
+        .select()
+        .from(interestVaults)
+        .where(
+          or(
+            ilike(interestVaults.name, pattern),
+            ilike(interestVaults.category, pattern),
+            ilike(interestVaults.tagline, pattern),
+            ilike(interestVaults.summary, pattern),
+            ilike(interestVaults.nivritiNotes, pattern),
+            ilike(interestVaults.name, altPattern),
+            ilike(interestVaults.summary, altPattern)
+          )
+        )
+        .limit(limit),
+      db
+        .select({
+          id: timelineEvents.id,
+          vaultId: timelineEvents.vaultId,
+          title: timelineEvents.title,
+          eraOrYear: timelineEvents.eraOrYear,
+          description: timelineEvents.description,
+          milestoneType: timelineEvents.milestoneType,
+          vaultName: interestVaults.name,
+          vaultSlug: interestVaults.slug,
+        })
+        .from(timelineEvents)
+        .leftJoin(
+          interestVaults,
+          eq(timelineEvents.vaultId, interestVaults.id)
+        )
+        .where(
+          or(
+            ilike(timelineEvents.title, pattern),
+            ilike(timelineEvents.description, pattern),
+            ilike(timelineEvents.eraOrYear, pattern),
+            ilike(timelineEvents.title, altPattern)
+          )
+        )
+        .limit(limit),
+      db
+        .select()
+        .from(journeyEntries)
+        .where(
+          or(
+            ilike(journeyEntries.title, pattern),
+            ilike(journeyEntries.summary, pattern),
+            ilike(journeyEntries.details, pattern),
+            ilike(journeyEntries.title, altPattern)
+          )
+        )
+        .orderBy(desc(journeyEntries.occurredAt))
+        .limit(limit),
+      db
+        .select()
+        .from(notesPosts)
+        .where(
+          or(
+            ilike(notesPosts.title, pattern),
+            ilike(notesPosts.content, pattern),
+            ilike(notesPosts.title, altPattern),
+            ilike(notesPosts.content, altPattern)
+          )
+        )
+        .orderBy(desc(notesPosts.createdAt))
+        .limit(limit),
+      db
+        .select()
+        .from(newsItems)
+        .where(
+          or(
+            ilike(newsItems.title, pattern),
+            ilike(newsItems.summary, pattern),
+            ilike(newsItems.category, pattern),
+            ilike(newsItems.title, altPattern)
+          )
+        )
+        .orderBy(desc(newsItems.publishedAt))
+        .limit(limit),
+    ]);
+
+  const combined: RagMatch[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (item: RagMatch) => {
+    if (seen.has(item.id)) return;
+    seen.add(item.id);
+    combined.push(item);
+  };
+
+  for (const r of keywordRows) {
+    pushUnique({ ...r, similarity: 0.78 });
+  }
+  for (const v of vaults) {
+    pushUnique({
+      id: `vault:${v.id}`,
+      sourceType: "vault",
+      sourceId: v.id,
+      title: `${v.name} (${v.category})`,
+      content: `${v.tagline} — ${v.summary} | Nivriti: ${v.nivritiStatus}. ${v.nivritiNotes}`,
+      similarity: 0.85,
+      metadata: { slug: v.slug, category: v.category, nivritiStatus: v.nivritiStatus },
+    });
+  }
+  for (const t of timelines) {
+    pushUnique({
+      id: `timeline:${t.id}`,
+      sourceType: "timeline",
+      sourceId: String(t.id),
+      title: `${t.vaultName ?? "Vault"} · ${t.eraOrYear}: ${t.title}`,
+      content: t.description || `${t.milestoneType} milestone in ${t.eraOrYear}`,
+      similarity: 0.76,
+      metadata: { slug: t.vaultSlug, eraOrYear: t.eraOrYear },
+    });
+  }
+  for (const j of journeys) {
+    pushUnique({
+      id: `journey:${j.id}`,
+      sourceType: "journey",
+      sourceId: j.id,
+      title: `${j.title} (${j.chapter})`,
+      content: `${j.dateLabel}: ${j.summary} ${j.details}`,
+      similarity: 0.8,
+      metadata: { chapter: j.chapter, category: j.category },
+    });
+  }
+  for (const p of posts) {
+    pushUnique({
+      id: `post:${p.id}`,
+      sourceType: "post",
+      sourceId: p.id,
+      title: p.title || `${p.postType} post`,
+      content: p.content,
+      similarity: 0.79,
+      metadata: { postType: p.postType },
+    });
+  }
+  for (const n of news) {
+    pushUnique({
+      id: `news:${n.id}`,
+      sourceType: "news",
+      sourceId: n.id,
+      title: n.title,
+      content: `${n.source} · ${n.summary}`,
+      similarity: 0.7,
+      metadata: { url: n.url, source: n.source, category: n.category },
+    });
+  }
 
   return {
-    matches: keywordRows.map((r) => ({ ...r, similarity: 0.72 })),
+    matches: combined.slice(0, limit),
     mode: "keyword-fallback",
   };
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Plus,
   Route,
@@ -11,9 +12,27 @@ import {
   CheckCircle2,
   History,
   Rocket,
+  CalendarRange,
+  BookmarkPlus,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ImageUploader } from "@/components/image-uploader";
+
+type WeeklyReviewData = {
+  headline: string;
+  stats: {
+    window: string;
+    habitsCompleted: number;
+    activeHabitsCount: number;
+    postsCreated: number;
+    journeysLogged: number;
+    jobsTracked: number;
+  };
+  summaryMarkdown: string;
+  mode: "ai-synthesized" | "local-synthesis";
+  savedPostId: string | null;
+};
 
 export type JourneyEntry = {
   id: string;
@@ -40,6 +59,11 @@ export function JourneyClient({
   );
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [generatingReview, setGeneratingReview] = useState(false);
+  const [savingReviewPost, setSavingReviewPost] = useState(false);
+  const [weeklyReview, setWeeklyReview] = useState<WeeklyReviewData | null>(
+    null
+  );
 
   const [title, setTitle] = useState("");
   const [chapter, setChapter] = useState<"latest" | "past">("latest");
@@ -103,6 +127,35 @@ export function JourneyClient({
     setEntries(entries.filter((e) => e.id !== id));
   }
 
+  async function handleGenerateWeeklyReview(saveAsPost = false) {
+    if (saveAsPost) {
+      setSavingReviewPost(true);
+    } else {
+      setGeneratingReview(true);
+    }
+    try {
+      const res = await fetch("/api/weekly-review", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ saveAsPost }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        toast.error(data.error ?? "Failed to generate weekly review");
+        return;
+      }
+      setWeeklyReview(data);
+      if (saveAsPost && data.savedPostId) {
+        toast.success("Weekly Reflection saved to Studio!");
+      } else {
+        toast.success("Weekly Review ready!");
+      }
+    } finally {
+      setGeneratingReview(false);
+      setSavingReviewPost(false);
+    }
+  }
+
   const latestCount = entries.filter((e) => e.chapter === "latest").length;
   const pastCount = entries.filter((e) => e.chapter === "past").length;
 
@@ -132,15 +185,126 @@ export function JourneyClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="inline-flex shrink-0 items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-xs font-bold text-zinc-950 transition hover:bg-amber-300"
-        >
-          <Plus className="h-4 w-4" />
-          Add Milestone
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => handleGenerateWeeklyReview(false)}
+            disabled={generatingReview}
+            className="surface-elevated inline-flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-400 transition hover:border-emerald-400/40 disabled:opacity-60"
+          >
+            {generatingReview ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <CalendarRange className="h-4 w-4" />
+            )}
+            Weekly Review
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="inline-flex shrink-0 items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-xs font-bold text-zinc-950 transition hover:bg-amber-300"
+          >
+            <Plus className="h-4 w-4" />
+            Add Milestone
+          </button>
+        </div>
       </div>
+
+      {weeklyReview && (
+        <div className="surface-card rounded-3xl border border-emerald-500/25 p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">
+                  <Sparkles className="h-3 w-3" />
+                  {weeklyReview.mode === "ai-synthesized"
+                    ? "AI Weekly Reflection"
+                    : "7-Day Synthesis"}
+                </span>
+                <span className="text-[11px] text-[var(--text-muted)]">
+                  {weeklyReview.stats.window}
+                </span>
+              </div>
+              <h2 className="mt-2 text-lg font-extrabold text-[var(--text-primary)]">
+                {weeklyReview.headline}
+              </h2>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {weeklyReview.savedPostId ? (
+                <Link
+                  href="/studio"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-400"
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  Saved in Studio
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => handleGenerateWeeklyReview(true)}
+                  disabled={savingReviewPost}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-60"
+                >
+                  {savingReviewPost ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <BookmarkPlus className="h-3.5 w-3.5" />
+                  )}
+                  Save to Studio
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setWeeklyReview(null)}
+                aria-label="Close weekly review"
+                className="surface-elevated rounded-xl p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="surface-elevated rounded-2xl p-3">
+              <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                Habits Logged
+              </p>
+              <p className="mt-1 text-lg font-bold text-emerald-400">
+                {weeklyReview.stats.habitsCompleted}
+              </p>
+            </div>
+            <div className="surface-elevated rounded-2xl p-3">
+              <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                Studio Notes
+              </p>
+              <p className="mt-1 text-lg font-bold text-amber-400">
+                {weeklyReview.stats.postsCreated}
+              </p>
+            </div>
+            <div className="surface-elevated rounded-2xl p-3">
+              <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                Journey Logs
+              </p>
+              <p className="mt-1 text-lg font-bold text-sky-400">
+                {weeklyReview.stats.journeysLogged}
+              </p>
+            </div>
+            <div className="surface-elevated rounded-2xl p-3">
+              <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                Jobs Tracked
+              </p>
+              <p className="mt-1 text-lg font-bold text-[var(--text-primary)]">
+                {weeklyReview.stats.jobsTracked}
+              </p>
+            </div>
+          </div>
+
+          <div className="surface-elevated mt-4 whitespace-pre-wrap rounded-2xl p-4 text-xs leading-relaxed text-[var(--text-secondary)]">
+            {weeklyReview.summaryMarkdown}
+          </div>
+        </div>
+      )}
 
       {/* Chapter Tabs */}
       <div className="flex flex-wrap gap-2">

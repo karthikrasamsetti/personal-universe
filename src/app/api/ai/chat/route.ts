@@ -1,5 +1,6 @@
 import {
   convertToModelMessages,
+  createUIMessageStream,
   createUIMessageStreamResponse,
   isStepCount,
   streamText,
@@ -12,8 +13,10 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import {
   interestVaults,
+  jobListings,
   journeyEntries,
   notesPosts,
+  techArticles,
   timelineEvents,
 } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
@@ -27,6 +30,118 @@ import { fetchGoogleNewsRss } from "@/lib/rss";
 import { slugify } from "@/lib/utils";
 
 export const maxDuration = 60;
+
+function extractLastUserText(messages: UIMessage[]): string {
+  const last = [...messages].reverse().find((m) => m.role === "user");
+  if (!last) return "";
+  return last.parts
+    .filter(
+      (p): p is { type: "text"; text: string } =>
+        p.type === "text" && typeof p.text === "string"
+    )
+    .map((p) => p.text)
+    .join(" ")
+    .trim();
+}
+
+async function buildLocalSecondBrainReply(
+  query: string,
+  gatewayNotice: string | null
+): Promise<string> {
+  const q = query.trim() || "Personal Universe";
+  const lower = q.toLowerCase();
+  const db = getDb();
+
+  const [rag, recentJobs, recentTech] = await Promise.all([
+    searchKnowledgeBase(q, 8),
+    /job|career|hiring|work|remote|software/.test(lower)
+      ? db
+          .select()
+          .from(jobListings)
+          .orderBy(desc(jobListings.publishedAt))
+          .limit(5)
+      : Promise.resolve([]),
+    /tech|ai|agent|rag|next|hn|hacker/.test(lower)
+      ? db
+          .select()
+          .from(techArticles)
+          .orderBy(desc(techArticles.publishedAt))
+          .limit(5)
+      : Promise.resolve([]),
+  ]);
+
+  let liveNews: Awaited<ReturnType<typeof fetchGoogleNewsRss>> = [];
+  if (/news|latest|live|update|kakinada|andhra|barcelona|kabaddi|pawan|janasena|rohit|cricket/.test(lower)) {
+    const cleanTopic = q
+      .replace(/fetch live news on|search my second brain for|latest news|what i have on/gi, "")
+      .trim();
+    liveNews = await fetchGoogleNewsRss(cleanTopic || "Kakinada Andhra Pradesh", 5);
+  }
+
+  const lines: string[] = [];
+  lines.push(`### Second Brain Lookup (Local SQL + Live RSS Mode)`);
+  lines.push("");
+
+  if (rag.matches.length > 0) {
+    lines.push(`**Matched in Your Universe (${rag.matches.length}):**`);
+    for (const m of rag.matches) {
+      const slug =
+        typeof m.metadata?.slug === "string" ? m.metadata.slug : null;
+      const routeHint =
+        m.sourceType === "vault" && slug
+          ? ` ([Open Vault](/vaults/${slug}))`
+          : m.sourceType === "timeline" && slug
+          ? ` ([Timeline](/vaults/${slug}))`
+          : m.sourceType === "journey"
+          ? ` ([Journey](/journey))`
+          : m.sourceType === "post"
+          ? ` ([Studio](/studio))`
+          : "";
+      lines.push(
+        `- **${m.title}** _(${m.sourceType})_${routeHint} — ${m.content.slice(0, 220)}${m.content.length > 220 ? "…" : ""}`
+      );
+    }
+    lines.push("");
+  } else {
+    lines.push(
+      `No exact SQL matches found for **"${q}"**. You can create a dedicated vault in [Vaults](/vaults) or write a note in [Studio](/studio).`
+    );
+    lines.push("");
+  }
+
+  if (liveNews.length > 0) {
+    lines.push(`**Live News Updates:**`);
+    for (const item of liveNews) {
+      lines.push(`- [${item.title}](${item.url}) — _${item.source}_`);
+    }
+    lines.push("");
+  }
+
+  if (recentTech.length > 0) {
+    lines.push(`**Recent Tech Radar Picks:**`);
+    for (const t of recentTech) {
+      lines.push(`- [${t.title}](${t.url}) — _${t.source}_`);
+    }
+    lines.push("");
+  }
+
+  if (recentJobs.length > 0) {
+    lines.push(`**Latest Jobs Radar Matches:**`);
+    for (const j of recentJobs) {
+      lines.push(`- [${j.title} @ ${j.company}](${j.url}) — ${j.location}`);
+    }
+    lines.push("");
+  }
+
+  lines.push(
+    `> **Note:** ${
+      gatewayNotice ??
+      "AI Gateway LLM synthesis is currently paused, so this response ran directly against your Neon Postgres Second Brain and live RSS feeds."
+    }`
+  );
+
+  return lines.join("\n");
+}
 
 export async function POST(req: Request) {
   const session = await getSessionOrNull();
@@ -423,9 +538,64 @@ Always use tools when the user asks about their stored notes/journey/vaults, wan
       },
     });
 
-    return createUIMessageStreamResponse({
-      stream: toUIMessageStream({ stream: result.stream }),
+    const lastUserText = extractLastUserText(messages);
+
+    const stream = createUIMessageStream({
+      execute: async ({ writer }) => {
+        writer.write({ type: "start" });
+        let emittedText = false;
+
+        try {
+          const uiStream = toUIMessageStream({
+            stream: result.stream,
+            sendStart: false,
+            sendFinish: false,
+          });
+          const reader = uiStream.getReader();
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            if (value.type === "error") {
+              if (!emittedText) {
+                const hint = getAiSetupHint(value.errorText);
+                const fallback = await buildLocalSecondBrainReply(
+                  lastUserText,
+                  hint
+                );
+                const textId = `local-${Date.now()}`;
+                writer.write({ type: "text-start", id: textId });
+                writer.write({ type: "text-delta", id: textId, delta: fallback });
+                writer.write({ type: "text-end", id: textId });
+                emittedText = true;
+              }
+              break;
+            }
+            if (value.type === "text-delta") {
+              emittedText = true;
+            }
+            writer.write(value);
+          }
+        } catch (streamErr) {
+          console.warn("[AI Chat] Stream fallback triggered:", streamErr);
+          if (!emittedText) {
+            const hint = getAiSetupHint(streamErr);
+            const fallback = await buildLocalSecondBrainReply(
+              lastUserText,
+              hint
+            );
+            const textId = `local-${Date.now()}`;
+            writer.write({ type: "text-start", id: textId });
+            writer.write({ type: "text-delta", id: textId, delta: fallback });
+            writer.write({ type: "text-end", id: textId });
+          }
+        }
+
+        writer.write({ type: "finish" });
+      },
     });
+
+    return createUIMessageStreamResponse({ stream });
   } catch (err) {
     console.error("[AI Chat] Error:", err);
     const hint = getAiSetupHint(err);

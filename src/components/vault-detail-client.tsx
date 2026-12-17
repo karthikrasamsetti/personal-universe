@@ -116,6 +116,15 @@ export function VaultDetailClient({
   const [mDesc, setMDesc] = useState("");
   const [mType, setMType] = useState("milestone");
 
+  // Milestone inline edit
+  const [editingMilestoneId, setEditingMilestoneId] = useState<number | null>(
+    null
+  );
+  const [editEra, setEditEra] = useState("");
+  const [editMTitle, setEditMTitle] = useState("");
+  const [editMDesc, setEditMDesc] = useState("");
+  const [editMType, setEditMType] = useState("milestone");
+
   const gallery = vault.metadata?.gallery ?? [];
   const meta = CATEGORY_META[vault.category] ?? CATEGORY_META.custom;
   const heroBg =
@@ -196,6 +205,63 @@ export function VaultDetailClient({
       setMTitle("");
       setMDesc("");
       setAddingMilestone(false);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function startEditMilestone(ev: TimelineItem) {
+    setEditingMilestoneId(ev.id);
+    setEditEra(ev.eraOrYear);
+    setEditMTitle(ev.title);
+    setEditMDesc(ev.description);
+    setEditMType(ev.milestoneType);
+  }
+
+  async function handleUpdateMilestone(e: React.FormEvent) {
+    e.preventDefault();
+    if (editingMilestoneId === null) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/vaults/${vault.id}/timeline`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          eventId: editingMilestoneId,
+          eraOrYear: editEra,
+          title: editMTitle,
+          description: editMDesc,
+          milestoneType: editMType,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.timeline) {
+        setTimeline(data.timeline);
+        setEditingMilestoneId(null);
+        toast.success("Milestone updated!");
+      } else {
+        toast.error(data.error ?? "Could not update milestone");
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteMilestone(eventId: number) {
+    setSaving(true);
+    try {
+      const res = await fetch(
+        `/api/vaults/${vault.id}/timeline?eventId=${eventId}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json();
+      if (res.ok && data.timeline) {
+        setTimeline(data.timeline);
+        if (editingMilestoneId === eventId) setEditingMilestoneId(null);
+        toast.success("Milestone removed");
+      } else {
+        toast.error(data.error ?? "Could not remove milestone");
+      }
     } finally {
       setSaving(false);
     }
@@ -669,24 +735,112 @@ export function VaultDetailClient({
 
               <div className="relative space-y-6 border-l border-[var(--border-hairline)] pl-6">
                 {timeline.map((ev, index) => (
-                  <div key={ev.id} className="relative">
+                  <div key={ev.id} className="group relative">
                     <span className="absolute -left-[29px] top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-amber-400 bg-[var(--bg-card)]">
                       <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
                     </span>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-400">
-                        #{index + 1} · {ev.eraOrYear}
-                      </span>
-                      <span className="surface-elevated rounded-full px-2 py-0.5 text-[10px] uppercase text-[var(--text-muted)]">
-                        {ev.milestoneType}
-                      </span>
-                    </div>
-                    <h3 className="mt-1.5 text-sm font-bold text-[var(--text-primary)]">
-                      {ev.title}
-                    </h3>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                      {ev.description}
-                    </p>
+
+                    {editingMilestoneId === ev.id ? (
+                      <form
+                        onSubmit={handleUpdateMilestone}
+                        className="surface-elevated space-y-3 rounded-2xl p-4"
+                      >
+                        <div className="grid gap-3 sm:grid-cols-3">
+                          <input
+                            type="text"
+                            required
+                            value={editEra}
+                            onChange={(e) => setEditEra(e.target.value)}
+                            placeholder="Year/Era"
+                            className="surface-card rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                          />
+                          <input
+                            type="text"
+                            required
+                            value={editMTitle}
+                            onChange={(e) => setEditMTitle(e.target.value)}
+                            placeholder="Milestone title"
+                            className="surface-card rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] sm:col-span-2"
+                          />
+                        </div>
+                        <textarea
+                          rows={2}
+                          value={editMDesc}
+                          onChange={(e) => setEditMDesc(e.target.value)}
+                          placeholder="Details..."
+                          className="surface-card w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                        />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <select
+                            value={editMType}
+                            onChange={(e) => setEditMType(e.target.value)}
+                            className="surface-card rounded-xl px-3 py-1.5 text-xs text-[var(--text-primary)]"
+                          >
+                            <option value="milestone">Milestone</option>
+                            <option value="debut">Debut</option>
+                            <option value="era">Era</option>
+                            <option value="trophy">Trophy</option>
+                            <option value="record">Record</option>
+                            <option value="movie">Movie</option>
+                            <option value="nivriti">Nivriti / Retirement</option>
+                          </select>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingMilestoneId(null)}
+                              className="surface-card rounded-xl px-3 py-1.5 text-xs text-[var(--text-secondary)]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={saving}
+                              className="rounded-xl bg-amber-400 px-4 py-1.5 text-xs font-bold text-zinc-950"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      </form>
+                    ) : (
+                      <>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-400">
+                              #{index + 1} · {ev.eraOrYear}
+                            </span>
+                            <span className="surface-elevated rounded-full px-2 py-0.5 text-[10px] uppercase text-[var(--text-muted)]">
+                              {ev.milestoneType}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1 opacity-80 transition group-hover:opacity-100">
+                            <button
+                              type="button"
+                              onClick={() => startEditMilestone(ev)}
+                              aria-label="Edit milestone"
+                              className="surface-elevated rounded-lg p-1.5 text-[var(--text-muted)] hover:text-amber-400"
+                            >
+                              <Edit3 className="h-3 w-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteMilestone(ev.id)}
+                              disabled={saving}
+                              aria-label="Delete milestone"
+                              className="surface-elevated rounded-lg p-1.5 text-[var(--text-muted)] hover:text-rose-400"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+                        </div>
+                        <h3 className="mt-1.5 text-sm font-bold text-[var(--text-primary)]">
+                          {ev.title}
+                        </h3>
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
+                          {ev.description}
+                        </p>
+                      </>
+                    )}
                   </div>
                 ))}
               </div>

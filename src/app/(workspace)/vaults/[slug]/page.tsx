@@ -7,7 +7,12 @@ import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import { VaultDetailClient } from "@/components/vault-detail-client";
 import { PageSkeleton } from "@/components/page-skeleton";
 
-async function VaultDetailContent({ slug }: { slug: string }) {
+async function VaultDetailContent({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}) {
+  const { slug } = await params;
   await ensureInitialDataSeeded();
   const db = getDb();
 
@@ -48,15 +53,14 @@ async function VaultDetailContent({ slug }: { slug: string }) {
   );
 }
 
-export default async function VaultDetailPage({
+export default function VaultDetailPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { slug } = await params;
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <VaultDetailContent slug={slug} />
+      <VaultDetailContent params={params} />
     </Suspense>
   );
 }
