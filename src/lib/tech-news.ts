@@ -7,14 +7,17 @@ type NormalizedTechItem = {
   title: string;
   url: string;
   source: string;
-  topic: "ai" | "software" | "nextjs" | "agents";
+  topic: "qa" | "ai" | "software" | "nextjs" | "agents";
   summary: string;
   score: number;
   tags: string[];
   publishedAt: Date;
 };
 
-function classifyTopic(text: string): "ai" | "software" | "nextjs" | "agents" {
+function classifyTopic(text: string): "qa" | "ai" | "software" | "nextjs" | "agents" {
+  if (/(playwright|selenium|cypress|jmeter|k6|gatling|load test|qa automation|sdet|test automation|ai in qa|ai testing|quality engineering)/i.test(text)) {
+    return "qa";
+  }
   if (/\b(agent|mcp|rag|pgvector|tool calling|workflow)\b/i.test(text)) {
     return "agents";
   }
@@ -75,19 +78,27 @@ async function fetchHackerNewsTop(): Promise<NormalizedTechItem[]> {
 
 async function fetchDevToArticles(): Promise<NormalizedTechItem[]> {
   try {
-    const [aiRes, webRes] = await Promise.all([
+    const [aiRes, webRes, qaRes] = await Promise.all([
       fetch("https://dev.to/api/articles?tag=ai&top=7&per_page=8", {
         next: { revalidate: 1800 },
       }),
       fetch("https://dev.to/api/articles?tag=nextjs&top=7&per_page=6", {
         next: { revalidate: 1800 },
       }),
+      fetch("https://dev.to/api/articles?tag=testing&top=7&per_page=8", {
+        next: { revalidate: 1800 },
+      }),
     ]);
     const aiList = aiRes.ok ? await aiRes.json() : [];
     const webList = webRes.ok ? await webRes.json() : [];
-    const combined = [...(Array.isArray(aiList) ? aiList : []), ...(Array.isArray(webList) ? webList : [])];
+    const qaList = qaRes.ok ? await qaRes.json() : [];
+    const combined = [
+      ...(Array.isArray(qaList) ? qaList : []),
+      ...(Array.isArray(aiList) ? aiList : []),
+      ...(Array.isArray(webList) ? webList : []),
+    ];
 
-    return combined.slice(0, 12).map((a: Record<string, unknown>) => ({
+    return combined.slice(0, 18).map((a: Record<string, unknown>) => ({
       title: String(a.title ?? "Tech Article"),
       url: String(a.url ?? ""),
       source: "Dev.to",
@@ -105,20 +116,38 @@ async function fetchDevToArticles(): Promise<NormalizedTechItem[]> {
 }
 
 async function fetchAiTechRss(): Promise<NormalizedTechItem[]> {
-  const items = await fetchGoogleNewsRss(
-    "AI agents LLM Gemini OpenAI Anthropic Next.js software engineering",
-    8
-  );
-  return items.map((it) => ({
-    title: it.title,
-    url: it.url,
-    source: it.source,
-    topic: classifyTopic(it.title),
-    summary: it.summary,
-    score: 50,
-    tags: ["AI News", classifyTopic(it.title)],
-    publishedAt: it.publishedAt,
-  }));
+  const [aiItems, qaItems] = await Promise.all([
+    fetchGoogleNewsRss(
+      "AI agents LLM Gemini OpenAI Anthropic Next.js software engineering",
+      8
+    ),
+    fetchGoogleNewsRss(
+      "AI in QA Playwright test automation k6 JMeter performance testing",
+      6
+    ),
+  ]);
+  return [
+    ...qaItems.map((it) => ({
+      title: it.title,
+      url: it.url,
+      source: it.source,
+      topic: "qa" as const,
+      summary: it.summary,
+      score: 65,
+      tags: ["QA & Perf", "AI in QA"],
+      publishedAt: it.publishedAt,
+    })),
+    ...aiItems.map((it) => ({
+      title: it.title,
+      url: it.url,
+      source: it.source,
+      topic: classifyTopic(it.title),
+      summary: it.summary,
+      score: 50,
+      tags: ["AI News", classifyTopic(it.title)],
+      publishedAt: it.publishedAt,
+    })),
+  ];
 }
 
 async function fetchTrustedTechBlogs(): Promise<NormalizedTechItem[]> {

@@ -71,7 +71,7 @@ export async function runDailyPulseRefresh(overrideLocation?: string) {
         model: resolveLanguageModel(FAST_MODEL),
         output: Output.object({ schema: BriefingSchema }),
         prompt: `You are creating a crisp, energizing Daily Pulse briefing for Karthik (based around ${location}).
-His core interests: Cricket (Rohit Sharma, Sachin Tendulkar, Team India, Mumbai Indians), Kabaddi (Team India, PKL), Football (FC Barcelona, Lionel Messi), Tollywood (Pawan Kalyan), Politics (Janasena Party), Software Engineering/Teaching, Jobs (${jobsResult.insertedCount} new tech roles synced), and Local news (${location}).
+His profile & core interests: QA Automation & Performance Engineer (4+ yrs — Playwright, Selenium, JMeter, k6) using AI in QA; Cricket (Rohit Sharma, Sachin Tendulkar, Team India, Mumbai Indians), Kabaddi (Team India, PKL), Football (FC Barcelona, Lionel Messi), Tollywood (Pawan Kalyan), Politics (Janasena Party), QA/Software Teaching, Jobs (${jobsResult.insertedCount} new QA/Performance/AI roles synced), and Local news (${location}).
 
 Latest fetched headlines:
 ${newsDigestInput}

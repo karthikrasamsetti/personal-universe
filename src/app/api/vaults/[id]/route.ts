@@ -25,6 +25,7 @@ const UpdateVaultSchema = z.object({
       origin: z.string().optional(),
       keyStats: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
       tags: z.array(z.string()).optional(),
+      watchlist: z.array(z.string()).optional(),
     })
     .optional(),
   addTimelineEvent: z

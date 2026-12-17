@@ -8,23 +8,24 @@ import { getSessionOrNull } from "@/lib/session";
 import { FAST_MODEL, resolveLanguageModel } from "@/lib/ai";
 
 const DEFAULT_SKILLS = [
+  "qa automation",
+  "performance engineering",
+  "playwright",
+  "selenium",
+  "cypress",
+  "k6",
+  "jmeter",
+  "gatling",
+  "api testing",
+  "ai in qa",
+  "llm evaluation",
+  "self-healing tests",
   "typescript",
   "javascript",
-  "react",
-  "next.js",
-  "nextjs",
-  "node",
-  "postgres",
-  "sql",
-  "ai",
-  "llm",
-  "rag",
-  "agents",
-  "tailwind",
-  "full-stack",
-  "fullstack",
-  "software",
+  "java",
   "python",
+  "ci/cd",
+  "4+ years experience",
 ];
 
 const CoachSchema = z.object({
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
     const { output } = await generateText({
       model: resolveLanguageModel(FAST_MODEL),
       output: Output.object({ schema: CoachSchema }),
-      prompt: `Evaluate job fit and generate concise interview prep for Karthik.
+      prompt: `Evaluate job fit and generate concise interview prep for Karthik, a QA Automation & Performance Engineer with 4+ years of experience who also uses AI in QA (LLM testing, AI test generation, self-healing automation, Playwright, Selenium, JMeter/k6).
 His skills: ${skillsText}
 Job Title: ${job.title}
 Company: ${job.company}

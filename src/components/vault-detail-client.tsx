@@ -126,6 +126,7 @@ export function VaultDetailClient({
   const [editMTitle, setEditMTitle] = useState("");
   const [editMDesc, setEditMDesc] = useState("");
   const [editMType, setEditMType] = useState("milestone");
+  const [newWatchItem, setNewWatchItem] = useState("");
 
   const gallery = vault.metadata?.gallery ?? [];
   const meta = CATEGORY_META[vault.category] ?? CATEGORY_META.custom;
@@ -286,6 +287,54 @@ export function VaultDetailClient({
     } finally {
       setSaving(false);
     }
+  }
+
+  const checklist = vault.metadata?.watchlist ?? [];
+
+  async function saveWatchlist(nextList: string[]) {
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/vaults/${vault.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          metadata: {
+            watchlist: nextList,
+          },
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.vault) {
+        setVault(data.vault);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleToggleWatchItem(idx: number) {
+    const item = checklist[idx];
+    if (!item) return;
+    const isDone = item.startsWith("[x] ");
+    const clean = item.replace(/^\[(x| )\]\s*/i, "");
+    const next = [...checklist];
+    next[idx] = isDone ? `[ ] ${clean}` : `[x] ${clean}`;
+    await saveWatchlist(next);
+  }
+
+  async function handleAddWatchItem(e: React.FormEvent) {
+    e.preventDefault();
+    const label = newWatchItem.trim();
+    if (!label) return;
+    const formatted = label.startsWith("[") ? label : `[ ] ${label}`;
+    await saveWatchlist([...checklist, formatted]);
+    setNewWatchItem("");
+    toast.success("Added to checklist!");
+  }
+
+  async function handleRemoveWatchItem(idx: number) {
+    const next = checklist.filter((_, i) => i !== idx);
+    await saveWatchlist(next);
   }
 
   async function handleSearchWebImages(e: React.FormEvent) {
@@ -678,6 +727,106 @@ export function VaultDetailClient({
               {vault.category === "local" && (
                 <LocalSpotsWidget initialSpots={initialSpots} />
               )}
+
+              {/* Interactive Filmography / Must-Follow Checklist */}
+              <section className="surface-card rounded-3xl p-6">
+                <div className="mb-4 flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-bold text-[var(--text-primary)]">
+                      {vault.category === "tollywood"
+                        ? "Filmography & Releases Checklist"
+                        : "Must-Follow & Checklist"}
+                    </h2>
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Track iconic classics, upcoming releases, or goals for{" "}
+                      {vault.name}.
+                    </p>
+                  </div>
+                  <span className="surface-elevated rounded-full px-2.5 py-1 text-[11px] font-bold text-amber-400">
+                    {checklist.filter((c) => c.startsWith("[x]")).length} /{" "}
+                    {checklist.length}
+                  </span>
+                </div>
+
+                <form
+                  onSubmit={handleAddWatchItem}
+                  className="mb-4 flex gap-2"
+                >
+                  <input
+                    type="text"
+                    value={newWatchItem}
+                    onChange={(e) => setNewWatchItem(e.target.value)}
+                    placeholder={
+                      vault.category === "tollywood"
+                        ? "Add film or release (e.g. They Call Him OG)..."
+                        : "Add item to track..."
+                    }
+                    className="surface-elevated flex-1 rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={saving || !newWatchItem.trim()}
+                    className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950 disabled:opacity-40"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Add
+                  </button>
+                </form>
+
+                {checklist.length === 0 ? (
+                  <p className="text-xs text-[var(--text-muted)]">
+                    No checklist items yet. Add one above to track what matters
+                    most in this vault.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {checklist.map((raw, idx) => {
+                      const checked = raw.startsWith("[x]");
+                      const label = raw.replace(/^\[(x| )\]\s*/i, "");
+                      return (
+                        <div
+                          key={`${idx}-${label}`}
+                          className="surface-elevated flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleWatchItem(idx)}
+                            className="flex flex-1 items-center gap-2.5 text-left"
+                          >
+                            <span
+                              className={cn(
+                                "flex h-4 w-4 shrink-0 items-center justify-center rounded border transition",
+                                checked
+                                  ? "border-emerald-400 bg-emerald-400 text-zinc-950"
+                                  : "border-[var(--border-hairline)]"
+                              )}
+                            >
+                              {checked && <Check className="h-3 w-3" />}
+                            </span>
+                            <span
+                              className={cn(
+                                "text-xs font-medium",
+                                checked
+                                  ? "text-[var(--text-muted)] line-through"
+                                  : "text-[var(--text-primary)]"
+                              )}
+                            >
+                              {label}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveWatchItem(idx)}
+                            aria-label="Remove checklist item"
+                            className="rounded-lg p-1 text-[var(--text-muted)] hover:text-rose-400"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
             </>
           )}
 

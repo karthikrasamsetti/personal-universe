@@ -16,6 +16,8 @@ import {
   ChevronRight,
   X,
   Brain,
+  Layers,
+  CheckCircle2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
@@ -74,6 +76,14 @@ export function StudioClient({
   const [quizPost, setQuizPost] = useState<NotePost | null>(null);
   const [quizIdx, setQuizIdx] = useState(0);
   const [quizRevealed, setQuizRevealed] = useState(false);
+  const [flashcardsOpen, setFlashcardsOpen] = useState(false);
+  const [flashIdx, setFlashIdx] = useState(0);
+  const [flashFlipped, setFlashFlipped] = useState(false);
+  const [masteredIds, setMasteredIds] = useState<string[]>([]);
+
+  const studyCards = posts.filter((p) =>
+    ["learning", "teaching", "improvement"].includes(p.postType)
+  );
 
   const deckSlides = deckPost?.teachingOutline
     ? [
@@ -188,20 +198,36 @@ export function StudioClient({
 
   return (
     <div className="space-y-6">
-      <div className="surface-card rounded-3xl p-6">
-        <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-          Personal Stream &amp; Craft
-        </p>
-        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
-          Notes &amp;{" "}
-          <span className="font-editorial text-[1.12em] font-normal italic text-amber-400">
-            Teaching Studio
-          </span>
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Post anything—daily learnings, match or movie thoughts, improvement
-          experiments, and convert software notes into structured lessons.
-        </p>
+      <div className="surface-card flex flex-col justify-between gap-4 rounded-3xl p-6 sm:flex-row sm:items-center">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
+            Personal Stream &amp; Craft
+          </p>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+            Notes &amp;{" "}
+            <span className="font-editorial text-[1.12em] font-normal italic text-amber-400">
+              Teaching Studio
+            </span>
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)]">
+            Post anything—QA automation learnings, match thoughts, improvement
+            experiments, and convert notes into structured lessons.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          disabled={studyCards.length === 0}
+          onClick={() => {
+            setFlashIdx(0);
+            setFlashFlipped(false);
+            setFlashcardsOpen(true);
+          }}
+          className="surface-elevated inline-flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold text-amber-400 transition hover:border-amber-400/40 disabled:opacity-40"
+        >
+          <Layers className="h-4 w-4" />
+          Flashcards Deck ({studyCards.length})
+        </button>
       </div>
 
       {aiWarning && (
@@ -583,6 +609,135 @@ export function StudioClient({
             >
               Next <ChevronRight className="h-4 w-4" />
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Flashcards Spaced-Repetition Modal */}
+      {flashcardsOpen && studyCards.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          onClick={() => setFlashcardsOpen(false)}
+        >
+          <div
+            className="surface-card w-full max-w-xl rounded-3xl p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-amber-400" />
+                <span className="text-xs font-bold text-amber-400">
+                  Flashcard {(flashIdx % studyCards.length) + 1} /{" "}
+                  {studyCards.length}
+                </span>
+                <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                  Mastered: {masteredIds.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFlashcardsOpen(false)}
+                className="rounded-lg p-1 text-[var(--text-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {(() => {
+              const card = studyCards[flashIdx % studyCards.length];
+              if (!card) return null;
+              const isMastered = masteredIds.includes(card.id);
+              return (
+                <div className="space-y-4">
+                  <button
+                    type="button"
+                    onClick={() => setFlashFlipped((f) => !f)}
+                    className="surface-elevated block min-h-[210px] w-full rounded-2xl p-6 text-left transition hover:border-amber-400/40"
+                  >
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                      {flashFlipped
+                        ? "Back · Answer & Key Takeaways (Click to flip)"
+                        : `Front · ${card.postType} Recall Prompt (Click to flip)`}
+                    </p>
+                    {!flashFlipped ? (
+                      <div className="mt-4">
+                        <h3 className="text-lg font-extrabold text-[var(--text-primary)]">
+                          {card.title || card.content.slice(0, 90)}
+                        </h3>
+                        {card.tags.length > 0 && (
+                          <p className="mt-3 text-xs text-[var(--text-muted)]">
+                            Topics: {card.tags.join(" · ")}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="mt-3 space-y-2">
+                        <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-primary)]">
+                          {card.aiSummary || card.content}
+                        </p>
+                        {card.teachingOutline?.sections &&
+                          card.teachingOutline.sections.length > 0 && (
+                            <ul className="list-disc space-y-1 pl-4 text-xs text-emerald-300">
+                              {card.teachingOutline.sections.map((s, idx) => (
+                                <li key={idx}>
+                                  <strong>{s.heading}:</strong>{" "}
+                                  {s.keyPoints[0] ?? ""}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                      </div>
+                    )}
+                  </button>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFlashIdx(
+                          (i) => (i - 1 + studyCards.length) % studyCards.length
+                        );
+                        setFlashFlipped(false);
+                      }}
+                      className="surface-elevated rounded-xl px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]"
+                    >
+                      Previous
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMasteredIds((prev) =>
+                          isMastered
+                            ? prev.filter((id) => id !== card.id)
+                            : [...prev, card.id]
+                        );
+                      }}
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition",
+                        isMastered
+                          ? "bg-emerald-500/20 text-emerald-300"
+                          : "surface-elevated text-emerald-400"
+                      )}
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {isMastered ? "Mastered ✓" : "Mark Mastered"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFlashIdx((i) => (i + 1) % studyCards.length);
+                        setFlashFlipped(false);
+                      }}
+                      className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950"
+                    >
+                      Next Card →
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

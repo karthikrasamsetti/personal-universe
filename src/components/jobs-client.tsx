@@ -54,7 +54,7 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
 
   // Job Fit & Interview Prep Coach
   const [skillsInput, setSkillsInput] = useState(
-    "TypeScript, React, Next.js, Node.js, Postgres, AI Agents, RAG, Tailwind"
+    "QA Automation (4+ yrs), Playwright, Selenium, Cypress, Performance Testing (JMeter, k6), API Testing, AI in QA, LLM Evals, TypeScript, CI/CD"
   );
   const [coachingJob, setCoachingJob] = useState<JobListing | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
@@ -229,7 +229,8 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {["all", "ai", "remote", "software", "india"].map((cat) => (
+          {["all", "qa", "performance", "ai", "india", "remote", "software"].map(
+            (cat) => (
             <button
               key={cat}
               type="button"

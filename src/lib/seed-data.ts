@@ -33,6 +33,7 @@ type SeedVault = {
     origin?: string;
     keyStats: Array<{ label: string; value: string }>;
     tags: string[];
+    watchlist?: string[];
   };
   timeline: Array<{
     eraOrYear: string;
@@ -496,6 +497,16 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "Upcoming", value: "OG, HHVM, Ustaad" },
       ],
       tags: ["Tollywood", "Power Star", "Telugu Cinema", "OG"],
+      watchlist: [
+        "[x] Tholi Prema (1998) — National Award Classic",
+        "[x] Kushi (2001) — Cult Youth Phenomenon",
+        "[x] Jalsa (2008) — Trivikram Entertainer",
+        "[x] Gabbar Singh (2012) — All-Time Mass Blockbuster",
+        "[x] Attarintiki Daredi (2013) — Industry Record",
+        "[ ] They Call Him OG — High-Octane Action",
+        "[ ] Hari Hara Veera Mallu — Period Epic",
+        "[ ] Ustaad Bhagat Singh — Mass Entertainer",
+      ],
     },
     timeline: [
       {
@@ -632,28 +643,35 @@ export const INITIAL_VAULTS: SeedVault[] = [
   {
     id: "vault-tech-teaching",
     slug: "software-and-teaching-studio",
-    name: "Software Craft & What to Teach",
+    name: "QA Automation, Perf & AI Craft",
     category: "tech",
     entityType: "topic",
-    tagline: "Engineering Mastery, AI Agents, RAG Architectures & Teaching Playbook",
+    tagline: "4+ Yrs QA Automation, Performance Engineering (k6/JMeter) & AI in QA",
     summary:
-      "Your personal software engineering radar—capturing modern AI patterns (ToolLoopAgent, pgvector RAG, Generative UI, Next.js 16) and turning daily discoveries into clear lessons you can teach.",
+      "Karthik's core engineering & teaching hub—blending 4+ years of QA Automation (Playwright, Selenium, Cypress) and Performance Engineering (JMeter, k6) with modern AI in QA, LLM evaluation, and agentic test workflows.",
     imageUrl: "/images/vaults/tech-teaching.jpg",
     coverUrl: "/images/vaults/tech-teaching.jpg",
-    nivritiStatus: "Active Learning & Mentoring Lab",
+    nivritiStatus: "4+ Yrs QA & Performance · AI-in-QA Frontier",
     nivritiNotes:
-      "Designed to convert raw coding notes into structured workshops, mentorship sessions, and technical explainers.",
-    newsQuery: "AI Agents RAG Next.js software engineering",
+      "Built to capture QA & performance breakthroughs, AI test-agent experiments, and turn daily discoveries into clear workshops.",
+    newsQuery: "AI in QA Playwright k6 performance testing software engineering",
     sortOrder: 9,
     metadata: {
-      roleOrPosition: "Craft & Teaching Hub",
-      origin: "Personal Lab",
+      roleOrPosition: "QA Automation & Performance Engineer (4+ Yrs)",
+      origin: "Kakinada / Remote",
       keyStats: [
-        { label: "Core Stack", value: "TypeScript, Next.js, Postgres" },
-        { label: "AI Focus", value: "Agents, RAG, Eval, GenUI" },
-        { label: "Goal", value: "Learn Deeply -> Teach Clearly" },
+        { label: "Experience", value: "4+ Yrs QA & Perf" },
+        { label: "Automation", value: "Playwright, Selenium, Cypress" },
+        { label: "Performance", value: "k6, JMeter, Load & API" },
+        { label: "AI Frontier", value: "AI in QA, LLM Evals, Agents" },
       ],
-      tags: ["Software", "Teaching", "AI Agents", "RAG", "Architecture"],
+      tags: ["QA Automation", "Performance", "AI in QA", "Playwright", "k6"],
+      watchlist: [
+        "[x] E2E UI & API Automation (Playwright / Selenium)",
+        "[x] Load & Stress Testing Suites (JMeter / k6)",
+        "[ ] AI Self-Healing Locators & Agentic QA Runner",
+        "[ ] LLM & RAG Quality Evaluation Harness",
+      ],
     },
     timeline: [
       {

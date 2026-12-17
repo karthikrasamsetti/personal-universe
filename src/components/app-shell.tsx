@@ -21,6 +21,7 @@ import {
   Moon,
   Flame,
   CloudSun,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -46,6 +47,11 @@ const NAV_ITEMS = [
 const THEMES = ["obsidian", "daylight", "saffron"] as const;
 type ThemeMode = (typeof THEMES)[number];
 
+interface BeforeInstallPromptEvent extends Event {
+  prompt(): Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
 export function AppShell({
   children,
   userName,
@@ -68,6 +74,18 @@ export function AppShell({
   );
   const [cmdOpen, setCmdOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [installEvent, setInstallEvent] =
+    useState<BeforeInstallPromptEvent | null>(null);
+
+  useEffect(() => {
+    function onBeforeInstall(e: Event) {
+      e.preventDefault();
+      setInstallEvent(e as BeforeInstallPromptEvent);
+    }
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    return () =>
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -162,6 +180,24 @@ export function AppShell({
 
           {/* Right Utilities */}
           <div className="flex items-center gap-1.5">
+            {installEvent && (
+              <button
+                type="button"
+                onClick={async () => {
+                  await installEvent.prompt();
+                  const choice = await installEvent.userChoice;
+                  if (choice.outcome === "accepted") {
+                    setInstallEvent(null);
+                    toast.success("Personal Universe installed!");
+                  }
+                }}
+                className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300 transition hover:bg-emerald-500/25"
+                title="Install Personal Universe as App"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden lg:inline">Install</span>
+              </button>
+            )}
             <FocusTimer />
 
             <button
@@ -227,7 +263,7 @@ export function AppShell({
       </main>
 
       {/* Mobile Bottom Tab Bar */}
-      <nav className="surface-dock fixed inset-x-2 bottom-2 z-40 flex gap-1 overflow-x-auto rounded-2xl p-1 shadow-2xl md:hidden">
+      <nav className="surface-dock fixed inset-x-2 bottom-2 z-40 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl p-1.5 shadow-2xl md:hidden">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active =
@@ -237,9 +273,9 @@ export function AppShell({
               key={item.href}
               href={item.href}
               className={cn(
-                "flex min-w-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition",
+                "flex min-w-[60px] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] font-semibold transition",
                 active
-                  ? "bg-amber-400 text-zinc-950"
+                  ? "bg-amber-400 text-zinc-950 shadow-sm"
                   : "text-[var(--text-secondary)]"
               )}
             >

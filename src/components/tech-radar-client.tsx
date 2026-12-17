@@ -26,7 +26,7 @@ type TechArticle = {
   publishedAt: string | Date;
 };
 
-const TOPICS = ["all", "agents", "ai", "nextjs", "software", "bookmarked"] as const;
+const TOPICS = ["all", "qa", "agents", "ai", "nextjs", "software", "bookmarked"] as const;
 
 export function TechRadarClient({
   initialArticles,
