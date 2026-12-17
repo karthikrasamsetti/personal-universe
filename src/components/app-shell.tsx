@@ -8,6 +8,8 @@ import {
   Compass,
   BookmarkCheck,
   Briefcase,
+  Cpu,
+  Network,
   Route,
   NotebookPen,
   BrainCircuit,
@@ -26,15 +28,18 @@ import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { CommandPalette } from "@/components/command-palette";
 import { QuickCaptureModal } from "@/components/quick-capture-modal";
+import { FocusTimer } from "@/components/focus-timer";
 import type { WeatherSnapshot } from "@/lib/weather";
 
 const NAV_ITEMS = [
   { href: "/pulse", label: "Pulse", icon: Newspaper },
   { href: "/vaults", label: "Vaults", icon: Compass },
+  { href: "/tech", label: "Tech", icon: Cpu },
   { href: "/jobs", label: "Jobs", icon: Briefcase },
   { href: "/watchlist", label: "Queue", icon: BookmarkCheck },
   { href: "/journey", label: "Journey", icon: Route },
   { href: "/studio", label: "Studio", icon: NotebookPen },
+  { href: "/graph", label: "Graph", icon: Network },
   { href: "/ai", label: "AI Lab", icon: BrainCircuit },
 ];
 
@@ -159,6 +164,8 @@ export function AppShell({
 
           {/* Right Utilities */}
           <div className="flex items-center gap-1.5">
+            <FocusTimer />
+
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
@@ -222,7 +229,7 @@ export function AppShell({
       </main>
 
       {/* Mobile Bottom Tab Bar */}
-      <nav className="surface-dock fixed inset-x-2 bottom-2 z-40 grid grid-cols-7 rounded-2xl p-1 shadow-2xl md:hidden">
+      <nav className="surface-dock fixed inset-x-2 bottom-2 z-40 flex gap-1 overflow-x-auto rounded-2xl p-1 shadow-2xl md:hidden">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active =
@@ -232,7 +239,7 @@ export function AppShell({
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition",
+                "flex min-w-[54px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition",
                 active
                   ? "bg-amber-400 text-zinc-950"
                   : "text-[var(--text-secondary)]"

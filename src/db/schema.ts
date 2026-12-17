@@ -267,3 +267,37 @@ export const jobListings = pgTable("job_listings", {
   publishedAt: timestamp("published_at").notNull().defaultNow(),
   fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
 });
+
+export const techArticles = pgTable("tech_articles", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  url: text("url").notNull().unique(),
+  source: text("source").notNull().default("Hacker News"),
+  topic: text("topic").notNull().default("ai"), // ai | software | nextjs | agents
+  summary: text("summary").notNull().default(""),
+  score: integer("score").notNull().default(0),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  isBookmarked: boolean("is_bookmarked").notNull().default(false),
+  publishedAt: timestamp("published_at").notNull().defaultNow(),
+  fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
+});
+
+export const countdownEvents = pgTable("countdown_events", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  category: text("category").notNull().default("cricket"), // tollywood | cricket | football | kabaddi | personal
+  targetDate: text("target_date").notNull(), // YYYY-MM-DD
+  venueOrNote: text("venue_or_note").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const localSpots = pgTable("local_spots", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  area: text("area").notNull().default("Kakinada"),
+  category: text("category").notNull().default("food"), // food | nature | hangout | civic | travel
+  notes: text("notes").notNull().default(""),
+  rating: integer("rating").notNull().default(5),
+  visited: boolean("visited").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});

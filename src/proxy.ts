@@ -13,10 +13,12 @@ export const config = {
   matcher: [
     "/pulse/:path*",
     "/vaults/:path*",
+    "/tech/:path*",
     "/jobs/:path*",
     "/watchlist/:path*",
     "/journey/:path*",
     "/studio/:path*",
+    "/graph/:path*",
     "/ai/:path*",
     "/settings/:path*",
   ],

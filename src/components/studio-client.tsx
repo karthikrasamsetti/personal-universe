@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Send,
   Sparkles,
@@ -11,6 +11,10 @@ import {
   Lightbulb,
   AlertCircle,
   Copy,
+  Presentation,
+  ChevronLeft,
+  ChevronRight,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
@@ -62,6 +66,47 @@ export function StudioClient({
   const [posting, setPosting] = useState(false);
   const [convertingId, setConvertingId] = useState<string | null>(null);
   const [aiWarning, setAiWarning] = useState<string | null>(null);
+  const [deckPost, setDeckPost] = useState<NotePost | null>(null);
+  const [slideIdx, setSlideIdx] = useState(0);
+
+  const deckSlides = deckPost?.teachingOutline
+    ? [
+        {
+          title: deckPost.title || "Teaching Session",
+          subtitle: `${deckPost.teachingOutline.targetAudience ?? "Software Engineers"} · ${deckPost.teachingOutline.duration ?? "20 mins"}`,
+          points: deckPost.teachingOutline.prerequisites ?? [],
+          footer: "Prerequisites",
+        },
+        ...(deckPost.teachingOutline.sections ?? []).map((s) => ({
+          title: s.heading,
+          subtitle: s.exampleIdea ? `Demo: ${s.exampleIdea}` : "",
+          points: s.keyPoints,
+          footer: "Key Takeaways",
+        })),
+        ...(deckPost.teachingOutline.practiceTask
+          ? [
+              {
+                title: "Hands-On Practice",
+                subtitle: "Apply what you just learned",
+                points: [deckPost.teachingOutline.practiceTask],
+                footer: "Workshop Challenge",
+              },
+            ]
+          : []),
+      ]
+    : [];
+
+  useEffect(() => {
+    if (!deckPost) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setDeckPost(null);
+      if (e.key === "ArrowRight")
+        setSlideIdx((i) => Math.min(i + 1, Math.max(0, deckSlides.length - 1)));
+      if (e.key === "ArrowLeft") setSlideIdx((i) => Math.max(i - 1, 0));
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [deckPost, deckSlides.length]);
 
   async function handlePublish(e: React.FormEvent) {
     e.preventDefault();
@@ -371,10 +416,23 @@ export function StudioClient({
                     <BookOpen className="h-4 w-4" />
                     Teaching Lesson Blueprint
                   </span>
-                  <span className="text-[11px] text-slate-300">
-                    {post.teachingOutline.targetAudience} ·{" "}
-                    {post.teachingOutline.duration}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-300">
+                      {post.teachingOutline.targetAudience} ·{" "}
+                      {post.teachingOutline.duration}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeckPost(post);
+                        setSlideIdx(0);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-400 px-3 py-1 text-[11px] font-bold text-zinc-950 hover:bg-emerald-300"
+                    >
+                      <Presentation className="h-3 w-3" />
+                      Present Slides
+                    </button>
+                  </div>
                 </div>
 
                 {post.teachingOutline.sections && (
@@ -429,6 +487,80 @@ export function StudioClient({
           </article>
         ))}
       </div>
+
+      {/* Full-Screen Teaching Presentation Slides */}
+      {deckPost && deckSlides[slideIdx] && (
+        <div
+          className="fixed inset-0 z-50 flex flex-col justify-between bg-[#09090b] p-6 sm:p-12"
+          onClick={() => setDeckPost(null)}
+        >
+          <div
+            className="mx-auto flex w-full max-w-4xl items-center justify-between text-xs text-zinc-400"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span>
+              Slide {slideIdx + 1} / {deckSlides.length} ·{" "}
+              {deckSlides[slideIdx].footer}
+            </span>
+            <button
+              type="button"
+              onClick={() => setDeckPost(null)}
+              className="rounded-xl bg-white/10 p-2 text-white hover:bg-white/20"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div
+            className="mx-auto my-auto w-full max-w-4xl rounded-3xl border border-zinc-800 bg-[#111216] p-8 sm:p-12 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="font-editorial text-3xl text-amber-300 sm:text-5xl">
+              {deckSlides[slideIdx].title}
+            </h2>
+            {deckSlides[slideIdx].subtitle && (
+              <p className="mt-3 text-sm font-medium text-emerald-300 sm:text-base">
+                {deckSlides[slideIdx].subtitle}
+              </p>
+            )}
+            <ul className="mt-8 space-y-4">
+              {deckSlides[slideIdx].points.map((pt, i) => (
+                <li
+                  key={i}
+                  className="flex items-start gap-3 text-base text-zinc-100 sm:text-xl"
+                >
+                  <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-amber-400" />
+                  <span>{pt}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div
+            className="mx-auto flex w-full max-w-4xl items-center justify-between"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              disabled={slideIdx === 0}
+              onClick={() => setSlideIdx((i) => Math.max(0, i - 1))}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" /> Previous
+            </button>
+            <button
+              type="button"
+              disabled={slideIdx >= deckSlides.length - 1}
+              onClick={() =>
+                setSlideIdx((i) => Math.min(deckSlides.length - 1, i + 1))
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950 disabled:opacity-40"
+            >
+              Next <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

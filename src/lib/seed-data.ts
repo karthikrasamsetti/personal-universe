@@ -10,6 +10,8 @@ import {
   userPreferences,
   dailyHabits,
   watchlistItems,
+  countdownEvents,
+  localSpots,
 } from "@/db/schema";
 
 type SeedVault = {
@@ -871,6 +873,94 @@ export async function ensureInitialDataSeeded() {
           releaseOrDate: "Teaching Curriculum",
           notes: "Turn hands-on patterns into live teaching workshops",
           imageUrl: "/images/vaults/tech-teaching.jpg",
+        },
+      ])
+      .onConflictDoNothing();
+  }
+
+  // Ensure default Countdowns exist
+  const [{ total: cdCount }] = await db
+    .select({ total: count() })
+    .from(countdownEvents);
+  if (Number(cdCount) === 0) {
+    await db
+      .insert(countdownEvents)
+      .values([
+        {
+          id: "cd-ipl-season",
+          title: "IPL 2027 Kickoff (Mumbai Indians)",
+          category: "cricket",
+          targetDate: "2027-03-22",
+          venueOrNote: "Wankhede Stadium · Watch Rohit, Bumrah & SKY",
+        },
+        {
+          id: "cd-barca-clasico",
+          title: "FC Barcelona Spring UCL Knockouts",
+          category: "football",
+          targetDate: "2027-04-06",
+          venueOrNote: "Spotify Camp Nou Nights",
+        },
+        {
+          id: "cd-og-tollywood",
+          title: "Pawan Kalyan Theatrical Watch",
+          category: "tollywood",
+          targetDate: "2027-01-14",
+          venueOrNote: "Sankranti Cinema Season",
+        },
+        {
+          id: "cd-pkl-next",
+          title: "Pro Kabaddi League Action",
+          category: "kabaddi",
+          targetDate: "2027-02-10",
+          venueOrNote: "Team India & PKL Raiders",
+        },
+      ])
+      .onConflictDoNothing();
+  }
+
+  // Ensure default Kakinada Local Spots exist
+  const [{ total: spotCount }] = await db
+    .select({ total: count() })
+    .from(localSpots);
+  if (Number(spotCount) === 0) {
+    await db
+      .insert(localSpots)
+      .values([
+        {
+          id: "spot-coringa",
+          name: "Coringa Wildlife Sanctuary",
+          area: "Coringa, Kakinada",
+          category: "nature",
+          notes: "India's second-largest mangrove stretch with wooden boardwalks & boat rides.",
+          rating: 5,
+          visited: true,
+        },
+        {
+          id: "spot-beach",
+          name: "Kakinada & Uppada Beach Road",
+          area: "Coastal Highway, Kakinada",
+          category: "hangout",
+          notes: "Evening sea breeze, sunset drives, and coastal sunrise walks.",
+          rating: 5,
+          visited: true,
+        },
+        {
+          id: "spot-subbayya",
+          name: "Subbayya Gari Hotel & Kakinada Kaja",
+          area: "Rama Rao Peta, Kakinada",
+          category: "food",
+          notes: "Iconic traditional Andhra meals (Butta Bhojanam) and authentic Kotayya Kaja.",
+          rating: 5,
+          visited: true,
+        },
+        {
+          id: "spot-vivekananda",
+          name: "Vivekananda Park & Smart City Waterfront",
+          area: "Main Road, Kakinada",
+          category: "civic",
+          notes: "Green city hangout and urban development landmark.",
+          rating: 4,
+          visited: true,
         },
       ])
       .onConflictDoNothing();

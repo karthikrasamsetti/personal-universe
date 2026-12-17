@@ -25,6 +25,11 @@ import { toast } from "sonner";
 import { CATEGORY_META, cn, formatRelativeDate } from "@/lib/utils";
 import type { BriefingHighlight } from "@/db/schema";
 import type { WeatherSnapshot } from "@/lib/weather";
+import { ActivityHeatmap } from "@/components/activity-heatmap";
+import {
+  CountdownWidget,
+  type CountdownEvent,
+} from "@/components/countdown-widget";
 
 type NewsItem = {
   id: string;
@@ -91,6 +96,8 @@ export function PulseClient({
   initialHabits,
   initialLogs,
   initialWatchlist,
+  initialCountdowns,
+  activeDates,
 }: {
   initialNews: NewsItem[];
   initialBriefing: Briefing | null;
@@ -102,6 +109,8 @@ export function PulseClient({
   initialHabits: Habit[];
   initialLogs: HabitLog[];
   initialWatchlist: WatchItem[];
+  initialCountdowns: CountdownEvent[];
+  activeDates: Array<{ date: string; count: number }>;
 }) {
   const [news, setNews] = useState<NewsItem[]>(initialNews);
   const [briefing, setBriefing] = useState<Briefing | null>(initialBriefing);
@@ -669,6 +678,10 @@ export function PulseClient({
           </section>
 
           {/* Watchlist Queue Spotlight */}
+          <ActivityHeatmap activeDates={activeDates} />
+
+          <CountdownWidget initialEvents={initialCountdowns} />
+
           <section className="surface-card rounded-3xl p-5">
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">

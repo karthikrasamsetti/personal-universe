@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { asc, desc, eq } from "drizzle-orm";
 import { getDb } from "@/db";
-import { interestVaults, newsItems, timelineEvents } from "@/db/schema";
+import { interestVaults, localSpots, newsItems, timelineEvents } from "@/db/schema";
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import { VaultDetailClient } from "@/components/vault-detail-client";
 import { PageSkeleton } from "@/components/page-skeleton";
@@ -21,7 +21,7 @@ async function VaultDetailContent({ slug }: { slug: string }) {
     notFound();
   }
 
-  const [timeline, news] = await Promise.all([
+  const [timeline, news, spots] = await Promise.all([
     db
       .select()
       .from(timelineEvents)
@@ -33,6 +33,9 @@ async function VaultDetailContent({ slug }: { slug: string }) {
       .where(eq(newsItems.vaultId, vault.id))
       .orderBy(desc(newsItems.publishedAt))
       .limit(12),
+    vault.category === "local"
+      ? db.select().from(localSpots).orderBy(desc(localSpots.createdAt))
+      : Promise.resolve([]),
   ]);
 
   return (
@@ -40,6 +43,7 @@ async function VaultDetailContent({ slug }: { slug: string }) {
       initialVault={vault}
       initialTimeline={timeline}
       initialNews={news}
+      initialSpots={spots}
     />
   );
 }

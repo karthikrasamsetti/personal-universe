@@ -55,12 +55,12 @@ async function HeroCtaButton() {
 
 const HD_SHOWCASE_WALL = [
   {
-    src: "/images/gallery/sachin-tendulkar/photo-1.jpg",
+    src: "/images/vaults/sachin-tendulkar.jpg",
     title: "Sachin Tendulkar",
     tag: "Cricket Legend",
   },
   {
-    src: "/images/gallery/rohit-sharma/photo-1.jpg",
+    src: "/images/vaults/rohit-sharma.jpg",
     title: "Rohit Sharma",
     tag: "Hitman Era",
   },
@@ -85,12 +85,12 @@ const HD_SHOWCASE_WALL = [
     tag: "Més que un club",
   },
   {
-    src: "/images/gallery/pawan-kalyan/photo-1.jpg",
+    src: "/images/vaults/pawan-kalyan.jpg",
     title: "Pawan Kalyan",
     tag: "Power Star · Tollywood",
   },
   {
-    src: "/images/gallery/kakinada-andhra-pradesh/photo-1.jpg",
+    src: "/images/vaults/kakinada-andhra.jpg",
     title: "Kakinada & Coringa",
     tag: "Local Radar · AP",
   },

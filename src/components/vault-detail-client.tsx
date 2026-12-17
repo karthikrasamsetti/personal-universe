@@ -26,6 +26,10 @@ import {
 import { toast } from "sonner";
 import { CATEGORY_META, cn, formatRelativeDate } from "@/lib/utils";
 import { ImageUploader } from "@/components/image-uploader";
+import {
+  LocalSpotsWidget,
+  type LocalSpot,
+} from "@/components/local-spots-widget";
 import type { VaultMetadata } from "@/db/schema";
 
 type TimelineItem = {
@@ -67,10 +71,12 @@ export function VaultDetailClient({
   initialVault,
   initialTimeline,
   initialNews,
+  initialSpots = [],
 }: {
   initialVault: VaultDetail;
   initialTimeline: TimelineItem[];
   initialNews: NewsItem[];
+  initialSpots?: LocalSpot[];
 }) {
   const router = useRouter();
   const [vault, setVault] = useState<VaultDetail>(initialVault);
@@ -240,6 +246,20 @@ export function VaultDetailClient({
       setVault(data.vault);
       setLightboxIdx(null);
       toast.success("Removed from gallery");
+    }
+  }
+
+  async function handleSetAvatar(url: string) {
+    const res = await fetch(`/api/vaults/${vault.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ imageUrl: url }),
+    });
+    const data = await res.json();
+    if (data.vault) {
+      setVault(data.vault);
+      setImageUrl(url);
+      toast.success("Updated Profile Avatar!");
     }
   }
 
@@ -560,6 +580,10 @@ export function VaultDetailClient({
                   {vault.nivritiNotes || "No Nivriti notes recorded yet."}
                 </p>
               </section>
+
+              {vault.category === "local" && (
+                <LocalSpotsWidget initialSpots={initialSpots} />
+              )}
             </>
           )}
 
@@ -738,6 +762,13 @@ export function VaultDetailClient({
                 {lightboxIdx + 1} / {gallery.length} · {vault.name}
               </span>
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSetAvatar(gallery[lightboxIdx].url)}
+                  className="inline-flex items-center gap-1 rounded-full bg-emerald-400 px-3 py-1 text-[11px] font-bold text-zinc-950"
+                >
+                  Set as Avatar
+                </button>
                 <button
                   type="button"
                   onClick={() =>

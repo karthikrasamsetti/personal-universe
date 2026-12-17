@@ -6,6 +6,7 @@ import { dailyBriefings, newsItems, userPreferences } from "@/db/schema";
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import { refreshNewsForAllVaults } from "@/lib/rss";
 import { refreshLatestJobs } from "@/lib/jobs";
+import { refreshTechNews } from "@/lib/tech-news";
 import { FAST_MODEL, getAiSetupHint } from "@/lib/ai";
 
 const BriefingSchema = z.object({
@@ -40,10 +41,11 @@ export async function runDailyPulseRefresh(overrideLocation?: string) {
     }
   }
 
-  // Twice-daily sync: fetch BOTH news RSS AND latest tech/software jobs in parallel (no AI required!)
-  const [{ insertedCount }, jobsResult] = await Promise.all([
+  // Twice-daily sync: fetch Vault News RSS, Tech Jobs, AND AI/Tech News in parallel (no AI required!)
+  const [{ insertedCount }, jobsResult, techResult] = await Promise.all([
     refreshNewsForAllVaults(location),
     refreshLatestJobs(),
+    refreshTechNews(),
   ]);
 
   const recentNews = await db
@@ -151,6 +153,7 @@ Produce:
   return {
     insertedCount,
     jobsInserted: jobsResult.insertedCount,
+    techInserted: techResult.insertedCount,
     news: recentNews,
     briefing: briefingRecord,
     aiWarning,
