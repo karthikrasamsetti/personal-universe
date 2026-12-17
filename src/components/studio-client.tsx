@@ -1,0 +1,434 @@
+"use client";
+
+import { useState } from "react";
+import {
+  Send,
+  Sparkles,
+  BookOpen,
+  Pin,
+  Trash2,
+  Loader2,
+  Lightbulb,
+  AlertCircle,
+  Copy,
+} from "lucide-react";
+import { toast } from "sonner";
+import { cn, formatRelativeDate } from "@/lib/utils";
+import { ImageUploader } from "@/components/image-uploader";
+import type { TeachingOutline } from "@/db/schema";
+
+export type NotePost = {
+  id: string;
+  title: string;
+  content: string;
+  postType: string;
+  tags: string[];
+  imageUrl: string;
+  linkedVaultId: string | null;
+  teachingOutline: TeachingOutline | null;
+  aiSummary: string;
+  isPinned: boolean;
+  createdAt: string | Date;
+};
+
+type VaultOption = { id: string; name: string };
+
+const POST_TYPES = [
+  { id: "note", label: "Quick Note" },
+  { id: "learning", label: "New Learning" },
+  { id: "teaching", label: "What to Teach" },
+  { id: "improvement", label: "Self-Improvement" },
+  { id: "reaction", label: "Match / Movie Reaction" },
+  { id: "bookmark", label: "Snippet / Bookmark" },
+] as const;
+
+export function StudioClient({
+  initialPosts,
+  vaultOptions,
+}: {
+  initialPosts: NotePost[];
+  vaultOptions: VaultOption[];
+}) {
+  const [posts, setPosts] = useState<NotePost[]>(initialPosts);
+  const [filterType, setFilterType] = useState("all");
+  const [title, setTitle] = useState("");
+  const [content, setContent] = useState("");
+  const [postType, setPostType] = useState<
+    "note" | "learning" | "teaching" | "improvement" | "reaction" | "bookmark"
+  >("note");
+  const [linkedVaultId, setLinkedVaultId] = useState("");
+  const [imageUrl, setImageUrl] = useState("");
+  const [generateOutline, setGenerateOutline] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [convertingId, setConvertingId] = useState<string | null>(null);
+  const [aiWarning, setAiWarning] = useState<string | null>(null);
+
+  async function handlePublish(e: React.FormEvent) {
+    e.preventDefault();
+    if (!content.trim()) return;
+    setPosting(true);
+    setAiWarning(null);
+    try {
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title,
+          content,
+          postType,
+          linkedVaultId: linkedVaultId || null,
+          imageUrl,
+          generateTeachingOutline: generateOutline,
+        }),
+      });
+      const data = await res.json();
+      if (data.post) {
+        setPosts([data.post, ...posts]);
+        setTitle("");
+        setContent("");
+        setImageUrl("");
+        setGenerateOutline(false);
+      }
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  async function handleTogglePin(post: NotePost) {
+    const res = await fetch("/api/posts", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: post.id, isPinned: !post.isPinned }),
+    });
+    const data = await res.json();
+    if (data.post) {
+      setPosts(posts.map((p) => (p.id === post.id ? data.post : p)));
+    }
+  }
+
+  async function handleGenerateOutline(post: NotePost) {
+    setConvertingId(post.id);
+    setAiWarning(null);
+    try {
+      const res = await fetch("/api/posts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: post.id, generateTeachingOutline: true }),
+      });
+      const data = await res.json();
+      if (data.aiWarning) setAiWarning(data.aiWarning);
+      if (data.post) {
+        setPosts(posts.map((p) => (p.id === post.id ? data.post : p)));
+      }
+    } finally {
+      setConvertingId(null);
+    }
+  }
+
+  async function handleDelete(id: string) {
+    await fetch(`/api/posts?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+    setPosts(posts.filter((p) => p.id !== id));
+  }
+
+  const filtered =
+    filterType === "all"
+      ? posts
+      : posts.filter((p) => p.postType === filterType);
+
+  return (
+    <div className="space-y-6">
+      <div className="surface-card rounded-3xl p-6">
+        <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
+          Personal Stream &amp; Craft
+        </p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
+          Notes &amp;{" "}
+          <span className="font-editorial text-[1.12em] font-normal italic text-amber-400">
+            Teaching Studio
+          </span>
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
+          Post anything—daily learnings, match or movie thoughts, improvement
+          experiments, and convert software notes into structured lessons.
+        </p>
+      </div>
+
+      {aiWarning && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+          <span>{aiWarning}</span>
+        </div>
+      )}
+
+      {/* Composer */}
+      <form
+        onSubmit={handlePublish}
+        className="surface-card space-y-4 rounded-3xl p-6 shadow-xl"
+      >
+        <div className="flex flex-wrap gap-2">
+          {POST_TYPES.map((pt) => (
+            <button
+              key={pt.id}
+              type="button"
+              onClick={() => setPostType(pt.id)}
+              className={cn(
+                "rounded-full border px-3.5 py-1 text-xs font-semibold transition",
+                postType === pt.id
+                  ? "border-amber-400 bg-amber-400 text-zinc-950"
+                  : "surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              )}
+            >
+              {pt.label}
+            </button>
+          ))}
+        </div>
+
+        <input
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Optional headline (e.g., 'What I learned about Vector Indexes today')"
+          className="surface-elevated w-full rounded-2xl px-4 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+        />
+
+        <textarea
+          rows={4}
+          required
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          placeholder="Write anything here... new software learnings, thoughts on Rohit/Messi/PKL, Pawan Kalyan movie notes, or a Kakinada improvement idea."
+          className="surface-elevated w-full rounded-2xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+        />
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-xs text-slate-400">
+              Link to Interest Vault (optional)
+            </label>
+            <select
+              value={linkedVaultId}
+              onChange={(e) => setLinkedVaultId(e.target.value)}
+              className="w-full rounded-xl border border-white/10 bg-[#121824] px-3 py-2 text-xs text-white"
+            >
+              <option value="">None / General</option>
+              {vaultOptions.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <ImageUploader
+            value={imageUrl}
+            onChange={setImageUrl}
+            label="Attach Photo"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/8 pt-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-emerald-300">
+            <input
+              type="checkbox"
+              checked={generateOutline}
+              onChange={(e) => setGenerateOutline(e.target.checked)}
+              className="rounded border-white/20 bg-white/5"
+            />
+            <BookOpen className="h-3.5 w-3.5" />
+            Also generate a structured Teaching Lesson Outline with AI
+          </label>
+
+          <button
+            type="submit"
+            disabled={posting}
+            className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-emerald-400 px-5 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-sky-500/20"
+          >
+            {posting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Send className="h-3.5 w-3.5" />
+            )}
+            Post to Universe
+          </button>
+        </div>
+      </form>
+
+      {/* Filter Pills */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
+        <button
+          type="button"
+          onClick={() => setFilterType("all")}
+          className={cn(
+            "shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold",
+            filterType === "all"
+              ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
+              : "border-white/10 bg-white/[0.03] text-slate-400"
+          )}
+        >
+          All Posts ({posts.length})
+        </button>
+        {POST_TYPES.map((pt) => (
+          <button
+            key={pt.id}
+            type="button"
+            onClick={() => setFilterType(pt.id)}
+            className={cn(
+              "shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold",
+              filterType === pt.id
+                ? "border-sky-400/50 bg-sky-500/20 text-sky-200"
+                : "border-white/10 bg-white/[0.03] text-slate-400"
+            )}
+          >
+            {pt.label}
+          </button>
+        ))}
+      </div>
+
+      {/* Posts Feed */}
+      <div className="space-y-4">
+        {filtered.map((post) => (
+          <article key={post.id} className="surface-card rounded-3xl p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-3 py-0.5 text-[11px] font-bold capitalize text-sky-300">
+                  {post.postType}
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {formatRelativeDate(post.createdAt)}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {!post.teachingOutline && (
+                  <button
+                    type="button"
+                    disabled={convertingId === post.id}
+                    onClick={() => handleGenerateOutline(post)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/20"
+                  >
+                    {convertingId === post.id ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3 w-3" />
+                    )}
+                    Turn into Teaching Plan
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(post.content);
+                    toast.success("Copied to clipboard");
+                  }}
+                  title="Copy content"
+                  className="rounded-xl p-1.5 text-slate-500 hover:bg-white/10 hover:text-amber-300"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleTogglePin(post)}
+                  className={cn(
+                    "rounded-xl p-1.5 transition",
+                    post.isPinned
+                      ? "bg-amber-500/20 text-amber-300"
+                      : "text-slate-500 hover:bg-white/10"
+                  )}
+                >
+                  <Pin className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(post.id)}
+                  className="rounded-xl p-1.5 text-slate-500 hover:bg-white/10 hover:text-rose-300"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {post.title && (
+              <h2 className="mt-3 text-lg font-bold text-[var(--text-primary)]">{post.title}</h2>
+            )}
+
+            <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
+              {post.content}
+            </p>
+
+            {post.imageUrl && (
+              <img
+                src={post.imageUrl}
+                alt={post.title || "Post attachment"}
+                className="mt-4 max-h-80 w-full rounded-2xl border border-white/10 object-cover"
+              />
+            )}
+
+            {post.teachingOutline && (
+              <div className="mt-5 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300">
+                    <BookOpen className="h-4 w-4" />
+                    Teaching Lesson Blueprint
+                  </span>
+                  <span className="text-[11px] text-slate-300">
+                    {post.teachingOutline.targetAudience} ·{" "}
+                    {post.teachingOutline.duration}
+                  </span>
+                </div>
+
+                {post.teachingOutline.sections && (
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    {post.teachingOutline.sections.map((sec, i) => (
+                      <div
+                        key={i}
+                        className="rounded-2xl border border-white/8 bg-[#0c1018] p-4"
+                      >
+                        <p className="text-xs font-semibold text-white">
+                          {sec.heading}
+                        </p>
+                        <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] text-slate-300">
+                          {sec.keyPoints.map((kp, j) => (
+                            <li key={j}>{kp}</li>
+                          ))}
+                        </ul>
+                        {sec.exampleIdea && (
+                          <p className="mt-2 text-[11px] text-emerald-300/90">
+                            Demo idea: {sec.exampleIdea}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {post.teachingOutline.practiceTask && (
+                  <div className="mt-3 flex items-start gap-2 rounded-xl bg-white/[0.04] p-3 text-xs text-slate-200">
+                    <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                    <span>
+                      <strong>Hands-on Exercise:</strong>{" "}
+                      {post.teachingOutline.practiceTask}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {post.tags.length > 0 && (
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {post.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded-lg bg-white/5 px-2.5 py-0.5 text-[11px] text-slate-400"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}

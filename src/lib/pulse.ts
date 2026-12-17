@@ -1,0 +1,158 @@
+import { desc, eq } from "drizzle-orm";
+import { generateText, Output } from "ai";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { dailyBriefings, newsItems, userPreferences } from "@/db/schema";
+import { ensureInitialDataSeeded } from "@/lib/seed-data";
+import { refreshNewsForAllVaults } from "@/lib/rss";
+import { refreshLatestJobs } from "@/lib/jobs";
+import { FAST_MODEL, getAiSetupHint } from "@/lib/ai";
+
+const BriefingSchema = z.object({
+  headline: z.string(),
+  summaryMarkdown: z.string(),
+  highlights: z
+    .array(
+      z.object({
+        category: z.string(),
+        title: z.string(),
+        takeaway: z.string(),
+      })
+    )
+    .max(6),
+  teachingPrompt: z.string(),
+  improvementNudge: z.string(),
+});
+
+export async function runDailyPulseRefresh(overrideLocation?: string) {
+  await ensureInitialDataSeeded();
+  const db = getDb();
+
+  let location = overrideLocation?.trim() || "Kakinada, Andhra Pradesh";
+  if (!overrideLocation) {
+    const [prefs] = await db
+      .select()
+      .from(userPreferences)
+      .where(eq(userPreferences.id, "owner"))
+      .limit(1);
+    if (prefs) {
+      location = `${prefs.defaultCity}, ${prefs.defaultRegion}`;
+    }
+  }
+
+  // Twice-daily sync: fetch BOTH news RSS AND latest tech/software jobs in parallel (no AI required!)
+  const [{ insertedCount }, jobsResult] = await Promise.all([
+    refreshNewsForAllVaults(location),
+    refreshLatestJobs(),
+  ]);
+
+  const recentNews = await db
+    .select()
+    .from(newsItems)
+    .orderBy(desc(newsItems.publishedAt))
+    .limit(24);
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  let aiWarning: string | null = null;
+  let briefingRecord = null;
+
+  if (recentNews.length > 0) {
+    try {
+      const newsDigestInput = recentNews
+        .map(
+          (n, idx) =>
+            `${idx + 1}. [${n.category.toUpperCase()}] ${n.title} (${n.source})`
+        )
+        .join("\n");
+
+      const { output } = await generateText({
+        model: FAST_MODEL,
+        output: Output.object({ schema: BriefingSchema }),
+        prompt: `You are creating a crisp, energizing Daily Pulse briefing for Karthik (based around ${location}).
+His core interests: Cricket (Rohit Sharma, Sachin Tendulkar, Team India, Mumbai Indians), Kabaddi (Team India, PKL), Football (FC Barcelona, Lionel Messi), Tollywood (Pawan Kalyan), Politics (Janasena Party), Software Engineering/Teaching, Jobs (${jobsResult.insertedCount} new tech roles synced), and Local news (${location}).
+
+Latest fetched headlines:
+${newsDigestInput}
+
+Produce:
+- A catchy morning/evening headline
+- A 2-paragraph summaryMarkdown synthesizing the biggest threads across sports, cinema/politics, and local/tech/jobs
+- Up to 5 crisp category highlights
+- 1 software teachingPrompt ("what to teach or explain today")
+- 1 personal improvementNudge ("small practical way to improve today").`,
+      });
+
+      const [saved] = await db
+        .insert(dailyBriefings)
+        .values({
+          id: `brief-${todayKey}`,
+          briefingDate: todayKey,
+          location,
+          headline: output.headline,
+          summaryMarkdown: output.summaryMarkdown,
+          highlights: output.highlights,
+          teachingPrompt: output.teachingPrompt,
+          improvementNudge: output.improvementNudge,
+        })
+        .onConflictDoUpdate({
+          target: dailyBriefings.briefingDate,
+          set: {
+            location,
+            headline: output.headline,
+            summaryMarkdown: output.summaryMarkdown,
+            highlights: output.highlights,
+            teachingPrompt: output.teachingPrompt,
+            improvementNudge: output.improvementNudge,
+          },
+        })
+        .returning();
+
+      briefingRecord = saved;
+    } catch (err) {
+      aiWarning = getAiSetupHint(err) ?? null;
+      // Deterministic non-AI digest so twice-daily sync works completely without AI!
+      const top = recentNews.slice(0, 6);
+      const [saved] = await db
+        .insert(dailyBriefings)
+        .values({
+          id: `brief-${todayKey}`,
+          briefingDate: todayKey,
+          location,
+          headline: `Daily Pulse · ${recentNews.length} Stories & ${jobsResult.totalCount} Tech Jobs Synced`,
+          summaryMarkdown: `Synced ${insertedCount} new RSS headlines across Cricket, Kabaddi, Football, Tollywood, Janasena, and ${location}, plus ${jobsResult.insertedCount} new software & AI job listings.`,
+          highlights: top.map((n) => ({
+            category: n.category,
+            title: n.title,
+            takeaway: `Source: ${n.source}`,
+          })),
+          teachingPrompt:
+            "Pick one concept from your recent code or architecture work and write a 5-minute lesson outline in Studio.",
+          improvementNudge:
+            "Review 2 saved tech jobs and check off your Daily Rituals before evening.",
+        })
+        .onConflictDoUpdate({
+          target: dailyBriefings.briefingDate,
+          set: {
+            location,
+            headline: `Daily Pulse · ${recentNews.length} Stories & ${jobsResult.totalCount} Tech Jobs Synced`,
+            summaryMarkdown: `Synced ${insertedCount} new RSS headlines across Cricket, Kabaddi, Football, Tollywood, Janasena, and ${location}, plus ${jobsResult.insertedCount} new software & AI job listings.`,
+            highlights: top.map((n) => ({
+              category: n.category,
+              title: n.title,
+              takeaway: `Source: ${n.source}`,
+            })),
+          },
+        })
+        .returning();
+      briefingRecord = saved;
+    }
+  }
+
+  return {
+    insertedCount,
+    jobsInserted: jobsResult.insertedCount,
+    news: recentNews,
+    briefing: briefingRecord,
+    aiWarning,
+  };
+}

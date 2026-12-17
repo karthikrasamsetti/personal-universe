@@ -1,0 +1,714 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  RefreshCw,
+  Sparkles,
+  ExternalLink,
+  MapPin,
+  Lightbulb,
+  BookOpen,
+  ArrowRight,
+  LocateFixed,
+  AlertCircle,
+  CloudSun,
+  Wind,
+  Droplets,
+  CheckCircle2,
+  Circle,
+  Plus,
+  Flame,
+  BookmarkCheck,
+} from "lucide-react";
+import { toast } from "sonner";
+import { CATEGORY_META, cn, formatRelativeDate } from "@/lib/utils";
+import type { BriefingHighlight } from "@/db/schema";
+import type { WeatherSnapshot } from "@/lib/weather";
+
+type NewsItem = {
+  id: string;
+  vaultId: string | null;
+  category: string;
+  title: string;
+  source: string;
+  url: string;
+  imageUrl: string;
+  summary: string;
+  publishedAt: string | Date;
+};
+
+type Briefing = {
+  id: string;
+  briefingDate: string;
+  location: string;
+  headline: string;
+  summaryMarkdown: string;
+  highlights: BriefingHighlight[];
+  teachingPrompt: string;
+  improvementNudge: string;
+};
+
+type VaultChip = {
+  id: string;
+  slug: string;
+  name: string;
+  category: string;
+  imageUrl: string;
+  coverUrl: string;
+};
+
+type Habit = {
+  id: string;
+  title: string;
+  category: string;
+  targetNote: string;
+};
+
+type HabitLog = {
+  id: string;
+  habitId: string;
+  logDate: string;
+  completed: boolean;
+};
+
+type WatchItem = {
+  id: string;
+  title: string;
+  domain: string;
+  status: string;
+  releaseOrDate: string;
+};
+
+export function PulseClient({
+  initialNews,
+  initialBriefing,
+  defaultLocation,
+  displayName,
+  vaultStrip,
+  counts,
+  weather,
+  initialHabits,
+  initialLogs,
+  initialWatchlist,
+}: {
+  initialNews: NewsItem[];
+  initialBriefing: Briefing | null;
+  defaultLocation: string;
+  displayName: string;
+  vaultStrip: VaultChip[];
+  counts: { vaults: number; journey: number; posts: number };
+  weather: WeatherSnapshot | null;
+  initialHabits: Habit[];
+  initialLogs: HabitLog[];
+  initialWatchlist: WatchItem[];
+}) {
+  const [news, setNews] = useState<NewsItem[]>(initialNews);
+  const [briefing, setBriefing] = useState<Briefing | null>(initialBriefing);
+  const [location, setLocation] = useState(defaultLocation);
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [refreshing, setRefreshing] = useState(false);
+  const [aiWarning, setAiWarning] = useState<string | null>(null);
+
+  const [habits, setHabits] = useState<Habit[]>(initialHabits);
+  const [logs, setLogs] = useState<HabitLog[]>(initialLogs);
+  const [newHabitTitle, setNewHabitTitle] = useState("");
+  const [addingHabit, setAddingHabit] = useState(false);
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const vaultMap = new Map(vaultStrip.map((v) => [v.id, v]));
+
+  const isCompletedToday = (habitId: string) =>
+    logs.some(
+      (l) => l.habitId === habitId && l.logDate === todayKey && l.completed
+    );
+
+  const completedTodayCount = habits.filter((h) =>
+    isCompletedToday(h.id)
+  ).length;
+
+  async function handleToggleHabit(habit: Habit) {
+    const nextDone = !isCompletedToday(habit.id);
+    // Optimistic update
+    const logId = `${habit.id}:${todayKey}`;
+    setLogs((prev) => {
+      const rest = prev.filter((l) => l.id !== logId);
+      return [...rest, { id: logId, habitId: habit.id, logDate: todayKey, completed: nextDone }];
+    });
+
+    const res = await fetch("/api/habits", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        habitId: habit.id,
+        logDate: todayKey,
+        completed: nextDone,
+      }),
+    });
+    if (res.ok) {
+      toast.success(nextDone ? `Checked off: ${habit.title}` : `Unchecked: ${habit.title}`);
+    }
+  }
+
+  async function handleAddHabit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newHabitTitle.trim()) return;
+    const res = await fetch("/api/habits", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title: newHabitTitle.trim(), category: "learning" }),
+    });
+    const data = await res.json();
+    if (data.habit) {
+      setHabits([...habits, data.habit]);
+      setNewHabitTitle("");
+      setAddingHabit(false);
+      toast.success("Daily ritual added");
+    }
+  }
+
+  async function handleRefreshPulse(overrideLocation?: string) {
+    setRefreshing(true);
+    setAiWarning(null);
+    try {
+      const res = await fetch("/api/pulse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ location: overrideLocation ?? location }),
+      });
+      const data = await res.json();
+      if (data.news) setNews(data.news);
+      if (data.briefing) setBriefing(data.briefing);
+      if (data.aiWarning) setAiWarning(data.aiWarning);
+      toast.success(`Synced ${data.insertedCount ?? 0} fresh stories!`);
+    } catch {
+      toast.error("Failed to refresh feeds");
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  function handleDetectLocation() {
+    if (!navigator.geolocation) {
+      toast.info("Using default Kakinada, Andhra Pradesh.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`
+          );
+          const geo = await res.json();
+          const city =
+            geo?.address?.city ||
+            geo?.address?.town ||
+            geo?.address?.county ||
+            "Kakinada";
+          const state = geo?.address?.state || "Andhra Pradesh";
+          const detected = `${city}, ${state}`;
+          setLocation(detected);
+          await fetch("/api/preferences", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ defaultCity: city, defaultRegion: state }),
+          });
+          await handleRefreshPulse(detected);
+        } catch {
+          toast.error("Could not resolve city; keeping Kakinada, AP.");
+        }
+      },
+      () => toast.info("Location denied; keeping Kakinada, AP.")
+    );
+  }
+
+  const categories = [
+    "all",
+    "cricket",
+    "kabaddi",
+    "football",
+    "tollywood",
+    "politics",
+    "local",
+    "tech",
+  ];
+
+  const filteredNews =
+    selectedCategory === "all"
+      ? news
+      : news.filter((n) => n.category === selectedCategory);
+
+  const leadStory = filteredNews[0] ?? null;
+  const remainingStories = filteredNews.slice(1);
+
+  return (
+    <div className="space-y-6">
+      {/* Top Editorial Bento Header */}
+      <section className="grid gap-4 lg:grid-cols-12">
+        <div className="surface-card relative overflow-hidden rounded-3xl p-6 lg:col-span-8">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-400">
+                <MapPin className="h-3 w-3" />
+                {location}
+              </div>
+              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+                Daily Pulse for{" "}
+                <span className="font-editorial text-[1.12em] font-normal italic text-amber-400">
+                  {displayName}
+                </span>
+              </h1>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                Live intelligence across Cricket, Kabaddi, Barça, Tollywood,
+                Janasena, Tech &amp; Kakinada.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleDetectLocation}
+                className="surface-elevated inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-amber-400/40"
+              >
+                <LocateFixed className="h-3.5 w-3.5 text-amber-400" />
+                Detect City
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRefreshPulse()}
+                disabled={refreshing}
+                className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-60"
+              >
+                <RefreshCw
+                  className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
+                />
+                {refreshing ? "Syncing..." : "Refresh Pulse"}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-3 gap-3 border-t border-[var(--border-hairline)] pt-4 text-xs">
+            <Link href="/vaults" className="group">
+              <span className="text-[var(--text-muted)]">Active Vaults</span>
+              <p className="mt-0.5 text-lg font-extrabold text-[var(--text-primary)] group-hover:text-amber-400">
+                {counts.vaults}
+              </p>
+            </Link>
+            <Link href="/journey" className="group">
+              <span className="text-[var(--text-muted)]">Journey Milestones</span>
+              <p className="mt-0.5 text-lg font-extrabold text-[var(--text-primary)] group-hover:text-amber-400">
+                {counts.journey}
+              </p>
+            </Link>
+            <Link href="/studio" className="group">
+              <span className="text-[var(--text-muted)]">Studio Notes</span>
+              <p className="mt-0.5 text-lg font-extrabold text-[var(--text-primary)] group-hover:text-amber-400">
+                {counts.posts}
+              </p>
+            </Link>
+          </div>
+        </div>
+
+        {/* Live Kakinada Weather Card */}
+        <div className="surface-card flex flex-col justify-between rounded-3xl p-6 lg:col-span-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
+              Local Weather
+            </span>
+            <CloudSun className="h-5 w-5 text-amber-400" />
+          </div>
+          {weather ? (
+            <>
+              <div className="my-3 flex items-baseline gap-3">
+                <span className="text-4xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                  {weather.temperatureC}°C
+                </span>
+                <span className="text-sm font-medium text-amber-400">
+                  {weather.condition}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-3 text-[11px] text-[var(--text-secondary)]">
+                <div>
+                  <p className="text-[var(--text-muted)]">Feels</p>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    {weather.apparentC}°C
+                  </p>
+                </div>
+                <div>
+                  <p className="flex items-center gap-1 text-[var(--text-muted)]">
+                    <Droplets className="h-3 w-3" /> Hum
+                  </p>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    {weather.humidity}%
+                  </p>
+                </div>
+                <div>
+                  <p className="flex items-center gap-1 text-[var(--text-muted)]">
+                    <Wind className="h-3 w-3" /> Wind
+                  </p>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    {weather.windKmh} km/h
+                  </p>
+                </div>
+              </div>
+            </>
+          ) : (
+            <p className="text-xs text-[var(--text-muted)]">
+              Weather unavailable offline.
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* Quick Watchlist HD Avatar Strip */}
+      <section className="flex gap-3 overflow-x-auto pb-1">
+        {vaultStrip.map((v) => {
+          const isEmblem = v.imageUrl && v.coverUrl && v.imageUrl !== v.coverUrl;
+          return (
+            <Link
+              key={v.id}
+              href={`/vaults/${v.slug}`}
+              className="surface-card group flex w-28 shrink-0 flex-col items-center gap-2 rounded-2xl p-2.5 text-center transition hover:border-amber-400/50"
+            >
+              <div className="h-14 w-14 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-black/20">
+                <img
+                  src={v.imageUrl || v.coverUrl}
+                  alt={v.name}
+                  className={cn(
+                    "h-full w-full transition duration-300 group-hover:scale-110",
+                    isEmblem ? "object-contain p-1.5" : "object-cover object-top"
+                  )}
+                />
+              </div>
+              <span className="line-clamp-1 w-full text-[11px] font-semibold text-[var(--text-primary)]">
+                {v.name.replace(" (IPL)", "").replace(" (Cricket)", "")}
+              </span>
+            </Link>
+          );
+        })}
+      </section>
+
+      {aiWarning && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{aiWarning}</span>
+        </div>
+      )}
+
+      {/* Asymmetric 12-Col Body: News & AI Briefing (8) + Habits & Queue (4) */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left 8 Cols: AI Briefing + Live News */}
+        <div className="space-y-6 lg:col-span-8">
+          {/* AI Briefing */}
+          <section className="surface-card rounded-3xl p-6">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-400">
+                <Sparkles className="h-3.5 w-3.5" />
+                {briefing ? `Briefing · ${briefing.briefingDate}` : "Morning Digest"}
+              </span>
+              <Link
+                href="/ai"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-amber-400 hover:underline"
+              >
+                Ask AI <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            {briefing ? (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold text-[var(--text-primary)]">
+                  {briefing.headline}
+                </h2>
+                <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {briefing.summaryMarkdown}
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {briefing.teachingPrompt && (
+                    <div className="surface-elevated rounded-2xl p-3.5">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
+                        <BookOpen className="h-3.5 w-3.5" /> What to Teach
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                        {briefing.teachingPrompt}
+                      </p>
+                    </div>
+                  )}
+                  {briefing.improvementNudge && (
+                    <div className="surface-elevated rounded-2xl p-3.5">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-amber-400">
+                        <Lightbulb className="h-3.5 w-3.5" /> Improvement Nudge
+                      </p>
+                      <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                        {briefing.improvementNudge}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-[var(--text-secondary)]">
+                Click <strong>Refresh Pulse</strong> to synthesize today&apos;s live
+                AI morning briefing across your interests.
+              </p>
+            )}
+          </section>
+
+          {/* Category Filter Pills */}
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={cn(
+                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition",
+                  selectedCategory === cat
+                    ? "border-amber-400 bg-amber-400 text-zinc-950"
+                    : "surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                )}
+              >
+                {cat === "all"
+                  ? `All (${news.length})`
+                  : CATEGORY_META[cat]?.label ?? cat}
+              </button>
+            ))}
+          </div>
+
+          {/* Lead Story */}
+          {leadStory && (
+            <a
+              href={leadStory.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="surface-card card-interactive group grid overflow-hidden rounded-3xl sm:grid-cols-12"
+            >
+              <div className="relative h-52 overflow-hidden sm:col-span-5 sm:h-auto">
+                <img
+                  src={
+                    (leadStory.vaultId && vaultMap.get(leadStory.vaultId)?.coverUrl) ||
+                    leadStory.imageUrl ||
+                    "/images/hero-universe.jpg"
+                  }
+                  alt={leadStory.title}
+                  className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
+                />
+                <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-bold uppercase text-zinc-950">
+                  Lead Story
+                </span>
+              </div>
+              <div className="flex flex-col justify-between p-5 sm:col-span-7">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                    {leadStory.source} ·{" "}
+                    {(CATEGORY_META[leadStory.category] ?? CATEGORY_META.custom).label}
+                  </p>
+                  <h3 className="mt-1.5 text-lg font-bold leading-snug text-[var(--text-primary)] group-hover:text-amber-400">
+                    {leadStory.title}
+                  </h3>
+                  {leadStory.summary && (
+                    <p className="mt-2 line-clamp-2 text-xs text-[var(--text-secondary)]">
+                      {leadStory.summary}
+                    </p>
+                  )}
+                </div>
+                <div className="mt-4 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                  <span>{formatRelativeDate(leadStory.publishedAt)}</span>
+                  <span className="inline-flex items-center gap-1 font-semibold text-amber-400">
+                    Read <ExternalLink className="h-3 w-3" />
+                  </span>
+                </div>
+              </div>
+            </a>
+          )}
+
+          {/* News Cards Grid */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {remainingStories.slice(0, 12).map((item) => {
+              const meta = CATEGORY_META[item.category] ?? CATEGORY_META.custom;
+              const matchedVault = item.vaultId
+                ? vaultMap.get(item.vaultId)
+                : undefined;
+              const bgImg =
+                matchedVault?.coverUrl ||
+                item.imageUrl ||
+                "/images/hero-universe.jpg";
+
+              return (
+                <a
+                  key={item.id}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="surface-card card-interactive group flex flex-col overflow-hidden rounded-3xl"
+                >
+                  <div className="relative h-32 overflow-hidden">
+                    <img
+                      src={bgImg}
+                      alt={item.title}
+                      className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
+                    <span
+                      className={cn(
+                        "absolute left-3 top-3 rounded-full border px-2.5 py-0.5 text-[10px] font-bold backdrop-blur",
+                        meta.badgeClass
+                      )}
+                    >
+                      {meta.label}
+                    </span>
+                  </div>
+                  <div className="flex flex-1 flex-col justify-between p-4">
+                    <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[var(--text-primary)] group-hover:text-amber-400">
+                      {item.title}
+                    </h3>
+                    <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                      <span className="truncate font-medium">{item.source}</span>
+                      <span className="inline-flex shrink-0 items-center gap-1">
+                        {formatRelativeDate(item.publishedAt)}
+                        <ExternalLink className="h-3 w-3" />
+                      </span>
+                    </div>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Right 4 Cols: Daily Habits + Watchlist Spotlight */}
+        <aside className="space-y-6 lg:col-span-4">
+          {/* Daily Rituals / Improvement Tracker */}
+          <section className="surface-card rounded-3xl p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Flame className="h-4 w-4 text-amber-400" />
+                <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                  Daily Rituals
+                </h2>
+              </div>
+              <span className="rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-400">
+                {completedTodayCount}/{habits.length} today
+              </span>
+            </div>
+
+            <div className="mb-4 h-2 overflow-hidden rounded-full bg-black/25">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-emerald-400 transition-all duration-300"
+                style={{
+                  width: `${habits.length ? Math.round((completedTodayCount / habits.length) * 100) : 0}%`,
+                }}
+              />
+            </div>
+
+            <div className="space-y-2">
+              {habits.map((h) => {
+                const done = isCompletedToday(h.id);
+                return (
+                  <button
+                    key={h.id}
+                    type="button"
+                    onClick={() => handleToggleHabit(h)}
+                    className={cn(
+                      "surface-elevated flex w-full items-start gap-2.5 rounded-2xl p-3 text-left transition",
+                      done && "border-emerald-500/35 opacity-80"
+                    )}
+                  >
+                    {done ? (
+                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                    ) : (
+                      <Circle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--text-muted)]" />
+                    )}
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          "text-xs font-semibold",
+                          done
+                            ? "line-through text-[var(--text-muted)]"
+                            : "text-[var(--text-primary)]"
+                        )}
+                      >
+                        {h.title}
+                      </p>
+                      {h.targetNote && (
+                        <p className="text-[10px] text-[var(--text-muted)]">
+                          {h.targetNote}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {addingHabit ? (
+              <form onSubmit={handleAddHabit} className="mt-3 flex gap-2">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newHabitTitle}
+                  onChange={(e) => setNewHabitTitle(e.target.value)}
+                  placeholder="New daily ritual..."
+                  className="surface-elevated flex-1 rounded-xl px-3 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-zinc-950"
+                >
+                  Add
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAddingHabit(true)}
+                className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-amber-400 hover:underline"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Daily Ritual
+              </button>
+            )}
+          </section>
+
+          {/* Watchlist Queue Spotlight */}
+          <section className="surface-card rounded-3xl p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <BookmarkCheck className="h-4 w-4 text-sky-400" />
+                <h2 className="text-sm font-bold text-[var(--text-primary)]">
+                  Movies &amp; Match Queue
+                </h2>
+              </div>
+              <Link
+                href="/watchlist"
+                className="text-[11px] font-semibold text-amber-400 hover:underline"
+              >
+                Open Queue →
+              </Link>
+            </div>
+
+            <div className="space-y-2.5">
+              {initialWatchlist.map((w) => (
+                <Link
+                  key={w.id}
+                  href="/watchlist"
+                  className="surface-elevated flex items-center justify-between gap-2 rounded-2xl p-3 transition hover:border-amber-400/40"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-[var(--text-primary)]">
+                      {w.title}
+                    </p>
+                    <p className="text-[10px] text-[var(--text-muted)]">
+                      {w.domain} · {w.releaseOrDate}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-400">
+                    {w.status}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  );
+}

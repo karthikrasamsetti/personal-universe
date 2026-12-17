@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/schedules/daily-pulse/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "daily-pulse": {
+      "schedule": "0 7,19 * * *",
+      "timezone": "Asia/Kolkata",
+      "function": "api/schedules/daily-pulse"
+    }
+  }
+}

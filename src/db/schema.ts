@@ -1,0 +1,269 @@
+import {
+  pgTable,
+  text,
+  boolean,
+  timestamp,
+  integer,
+  jsonb,
+  serial,
+  vector,
+  index,
+} from "drizzle-orm/pg-core";
+
+// ==========================================
+// Better Auth Tables (v1.7.30)
+// ==========================================
+
+export const user = pgTable("user", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  emailVerified: boolean("emailVerified").notNull().default(false),
+  image: text("image"),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+});
+
+export const session = pgTable("session", {
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+  ipAddress: text("ipAddress"),
+  userAgent: text("userAgent"),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+});
+
+export const account = pgTable("account", {
+  id: text("id").primaryKey(),
+  accountId: text("accountId").notNull(),
+  providerId: text("providerId").notNull(),
+  userId: text("userId")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  accessToken: text("accessToken"),
+  refreshToken: text("refreshToken"),
+  idToken: text("idToken"),
+  accessTokenExpiresAt: timestamp("accessTokenExpiresAt"),
+  refreshTokenExpiresAt: timestamp("refreshTokenExpiresAt"),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+});
+
+export const verification = pgTable("verification", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  createdAt: timestamp("createdAt").notNull().defaultNow(),
+  updatedAt: timestamp("updatedAt").notNull().defaultNow(),
+});
+
+// ==========================================
+// Personal Universe Domain Tables
+// ==========================================
+
+export type VaultMetadata = {
+  roleOrPosition?: string;
+  origin?: string;
+  keyStats?: Array<{ label: string; value: string }>;
+  tags?: string[];
+  accentColor?: string;
+  watchlist?: string[];
+  gallery?: Array<{ url: string; caption?: string }>;
+};
+
+export const interestVaults = pgTable("interest_vaults", {
+  id: text("id").primaryKey(),
+  slug: text("slug").notNull().unique(),
+  name: text("name").notNull(),
+  category: text("category").notNull(), // cricket | kabaddi | football | tollywood | politics | tech | local | custom
+  entityType: text("entity_type").notNull(), // player | team | league | actor | movie | party | topic | city
+  tagline: text("tagline").notNull().default(""),
+  summary: text("summary").notNull().default(""),
+  imageUrl: text("image_url").notNull().default(""),
+  coverUrl: text("cover_url").notNull().default(""),
+  nivritiStatus: text("nivriti_status").notNull().default("Active"), // Active | Retired Legend | Ongoing | Completed
+  nivritiNotes: text("nivriti_notes").notNull().default(""), // Legacy, retirement, conclusion, or current status details
+  newsQuery: text("news_query").notNull().default(""),
+  metadata: jsonb("metadata").$type<VaultMetadata>().notNull().default({}),
+  isPinned: boolean("is_pinned").notNull().default(true),
+  isArchived: boolean("is_archived").notNull().default(false),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const timelineEvents = pgTable("timeline_events", {
+  id: serial("id").primaryKey(),
+  vaultId: text("vault_id")
+    .notNull()
+    .references(() => interestVaults.id, { onDelete: "cascade" }),
+  title: text("title").notNull(),
+  eraOrYear: text("era_or_year").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  description: text("description").notNull().default(""),
+  milestoneType: text("milestone_type").notNull().default("milestone"), // debut | trophy | movie | era | record | nivriti | milestone
+  imageUrl: text("image_url").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const journeyEntries = pgTable("journey_entries", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  chapter: text("chapter").notNull().default("latest"), // past | latest
+  category: text("category").notNull().default("tech"), // career | tech | life | achievement | learning | travel
+  dateLabel: text("date_label").notNull(),
+  occurredAt: timestamp("occurred_at").notNull().defaultNow(),
+  summary: text("summary").notNull().default(""),
+  details: text("details").notNull().default(""),
+  imageUrl: text("image_url").notNull().default(""),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  highlights: jsonb("highlights").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export type TeachingOutline = {
+  targetAudience?: string;
+  duration?: string;
+  prerequisites?: string[];
+  sections?: Array<{ heading: string; keyPoints: string[]; exampleIdea?: string }>;
+  practiceTask?: string;
+};
+
+export const notesPosts = pgTable("notes_posts", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull().default(""),
+  content: text("content").notNull(),
+  postType: text("post_type").notNull().default("note"), // note | learning | teaching | improvement | reaction | bookmark
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  imageUrl: text("image_url").notNull().default(""),
+  linkedVaultId: text("linked_vault_id").references(() => interestVaults.id, {
+    onDelete: "set null",
+  }),
+  teachingOutline: jsonb("teaching_outline").$type<TeachingOutline | null>(),
+  aiSummary: text("ai_summary").notNull().default(""),
+  isPinned: boolean("is_pinned").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const newsItems = pgTable("news_items", {
+  id: text("id").primaryKey(),
+  vaultId: text("vault_id").references(() => interestVaults.id, {
+    onDelete: "cascade",
+  }),
+  category: text("category").notNull(),
+  title: text("title").notNull(),
+  source: text("source").notNull().default("Google News"),
+  url: text("url").notNull().unique(),
+  imageUrl: text("image_url").notNull().default(""),
+  summary: text("summary").notNull().default(""),
+  publishedAt: timestamp("published_at").notNull().defaultNow(),
+  fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
+});
+
+export type BriefingHighlight = {
+  category: string;
+  title: string;
+  takeaway: string;
+};
+
+export const dailyBriefings = pgTable("daily_briefings", {
+  id: text("id").primaryKey(),
+  briefingDate: text("briefing_date").notNull().unique(), // YYYY-MM-DD
+  location: text("location").notNull().default("Kakinada, Andhra Pradesh"),
+  headline: text("headline").notNull(),
+  summaryMarkdown: text("summary_markdown").notNull(),
+  highlights: jsonb("highlights").$type<BriefingHighlight[]>().notNull().default([]),
+  teachingPrompt: text("teaching_prompt").notNull().default(""),
+  improvementNudge: text("improvement_nudge").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const knowledgeVectors = pgTable(
+  "knowledge_vectors",
+  {
+    id: text("id").primaryKey(),
+    sourceType: text("source_type").notNull(), // vault | timeline | journey | post | news
+    sourceId: text("source_id").notNull(),
+    title: text("title").notNull(),
+    content: text("content").notNull(),
+    metadata: jsonb("metadata").$type<Record<string, unknown>>().notNull().default({}),
+    embedding: vector("embedding", { dimensions: 1536 }).notNull(),
+    updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  },
+  (table) => [
+    index("knowledge_vectors_embedding_idx").using(
+      "hnsw",
+      table.embedding.op("vector_cosine_ops")
+    ),
+  ]
+);
+
+export const userPreferences = pgTable("user_preferences", {
+  id: text("id").primaryKey(), // "owner"
+  displayName: text("display_name").notNull().default("Karthik"),
+  defaultCity: text("default_city").notNull().default("Kakinada"),
+  defaultRegion: text("default_region").notNull().default("Andhra Pradesh"),
+  preferredModel: text("preferred_model").notNull().default("google/gemini-4-hydrogen"),
+  fastModel: text("fast_model").notNull().default("google/gemini-4-neon-fast"),
+  themeMode: text("theme_mode").notNull().default("obsidian"), // obsidian | daylight | saffron
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const dailyHabits = pgTable("daily_habits", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  category: text("category").notNull().default("learning"), // learning | teaching | health | mindset | local
+  targetNote: text("target_note").notNull().default(""),
+  sortOrder: integer("sort_order").notNull().default(0),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const habitLogs = pgTable("habit_logs", {
+  id: text("id").primaryKey(), // `${habitId}:${YYYY-MM-DD}`
+  habitId: text("habit_id")
+    .notNull()
+    .references(() => dailyHabits.id, { onDelete: "cascade" }),
+  logDate: text("log_date").notNull(), // YYYY-MM-DD
+  completed: boolean("completed").notNull().default(true),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const watchlistItems = pgTable("watchlist_items", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  domain: text("domain").notNull().default("tollywood"), // tollywood | cricket | football | kabaddi | tech | book
+  status: text("status").notNull().default("queued"), // queued | watching | completed
+  rating: integer("rating"),
+  releaseOrDate: text("release_or_date").notNull().default(""),
+  notes: text("notes").notNull().default(""),
+  imageUrl: text("image_url").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const jobListings = pgTable("job_listings", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  company: text("company").notNull(),
+  location: text("location").notNull().default("Remote"),
+  jobType: text("job_type").notNull().default("Full-time"),
+  category: text("category").notNull().default("software"), // software | ai | india | remote
+  salary: text("salary").notNull().default(""),
+  url: text("url").notNull().unique(),
+  source: text("source").notNull().default("Remotive"),
+  tags: jsonb("tags").$type<string[]>().notNull().default([]),
+  status: text("status").notNull().default("new"), // new | saved | applied | interview | archived
+  notes: text("notes").notNull().default(""),
+  publishedAt: timestamp("published_at").notNull().defaultNow(),
+  fetchedAt: timestamp("fetched_at").notNull().defaultNow(),
+});
