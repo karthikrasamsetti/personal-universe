@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { jobListings } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
-import { FAST_MODEL } from "@/lib/ai";
+import { FAST_MODEL, resolveLanguageModel } from "@/lib/ai";
 
 const DEFAULT_SKILLS = [
   "typescript",
@@ -62,7 +62,7 @@ export async function POST(request: Request) {
   // Try AI Gateway first; cleanly fall back to deterministic coaching if AI isn't funded
   try {
     const { output } = await generateText({
-      model: FAST_MODEL,
+      model: resolveLanguageModel(FAST_MODEL),
       output: Output.object({ schema: CoachSchema }),
       prompt: `Evaluate job fit and generate concise interview prep for Karthik.
 His skills: ${skillsText}

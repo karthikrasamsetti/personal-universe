@@ -11,7 +11,7 @@ import {
   techArticles,
 } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
-import { FAST_MODEL, upsertKnowledgeVector } from "@/lib/ai";
+import { FAST_MODEL, resolveLanguageModel, upsertKnowledgeVector } from "@/lib/ai";
 
 export async function POST(req: Request) {
   const session = await getSessionOrNull();
@@ -115,7 +115,7 @@ export async function POST(req: Request) {
 
   try {
     const { text } = await generateText({
-      model: FAST_MODEL,
+      model: resolveLanguageModel(FAST_MODEL),
       prompt: `Write a crisp, encouraging personal weekly review in markdown for Karthik based ONLY on these real 7-day stats and logs:
 Stats: ${JSON.stringify(stats)}
 Top habits: ${topHabitsList.join(", ") || "None logged yet"}

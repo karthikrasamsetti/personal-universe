@@ -7,7 +7,7 @@ import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import { refreshNewsForAllVaults } from "@/lib/rss";
 import { refreshLatestJobs } from "@/lib/jobs";
 import { refreshTechNews } from "@/lib/tech-news";
-import { FAST_MODEL, getAiSetupHint } from "@/lib/ai";
+import { FAST_MODEL, getAiSetupHint, resolveLanguageModel } from "@/lib/ai";
 
 const BriefingSchema = z.object({
   headline: z.string(),
@@ -68,7 +68,7 @@ export async function runDailyPulseRefresh(overrideLocation?: string) {
         .join("\n");
 
       const { output } = await generateText({
-        model: FAST_MODEL,
+        model: resolveLanguageModel(FAST_MODEL),
         output: Output.object({ schema: BriefingSchema }),
         prompt: `You are creating a crisp, energizing Daily Pulse briefing for Karthik (based around ${location}).
 His core interests: Cricket (Rohit Sharma, Sachin Tendulkar, Team India, Mumbai Indians), Kabaddi (Team India, PKL), Football (FC Barcelona, Lionel Messi), Tollywood (Pawan Kalyan), Politics (Janasena Party), Software Engineering/Teaching, Jobs (${jobsResult.insertedCount} new tech roles synced), and Local news (${location}).

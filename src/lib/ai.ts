@@ -1,4 +1,5 @@
-import { embed, generateText, Output } from "ai";
+import { embed, generateText, Output, type LanguageModel } from "ai";
+import { google } from "@ai-sdk/google";
 import { sql, desc, ilike, or, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -10,33 +11,38 @@ import {
   notesPosts,
   timelineEvents,
 } from "@/db/schema";
+import {
+  AVAILABLE_MODELS,
+  DEFAULT_CHAT_MODEL,
+  FAST_MODEL,
+} from "@/lib/ai-constants";
 
-export const DEFAULT_CHAT_MODEL = "google/gemini-4-hydrogen";
-export const FAST_MODEL = "google/gemini-4-neon-fast";
+export { AVAILABLE_MODELS, DEFAULT_CHAT_MODEL, FAST_MODEL };
 export const EMBEDDING_MODEL = "openai/text-embedding-3-small";
 
-export const AVAILABLE_MODELS = [
-  {
-    id: "google/gemini-4-hydrogen",
-    label: "Gemini 4 Hydrogen",
-    tier: "Reasoning & Agents",
-  },
-  {
-    id: "google/gemini-4-neon-fast",
-    label: "Gemini 4 Neon Fast",
-    tier: "Fast & Light",
-  },
-  {
-    id: "anthropic/claude-sonnet-5.5",
-    label: "Claude Sonnet 5.5",
-    tier: "Editorial & Code",
-  },
-  {
-    id: "openai/gpt-6-astra",
-    label: "GPT-6 Astra",
-    tier: "Deep Synthesis",
-  },
-] as const;
+const FREE_GOOGLE_MODEL_MAP: Record<string, string> = {
+  "google/gemini-3.5-flash": "gemini-3.5-flash",
+  "google/gemini-3.5-flash-lite": "gemini-3.5-flash-lite",
+  "google/gemini-4-neon-fast": "gemini-3.5-flash-lite",
+  "google/gemini-4-hydrogen": "gemini-3.5-flash",
+};
+
+export function isUsingFreeGoogleKey(): boolean {
+  return (
+    Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim()) &&
+    process.env.AI_PREFER_GATEWAY !== "true"
+  );
+}
+
+export function resolveLanguageModel(
+  modelId: string = DEFAULT_CHAT_MODEL
+): LanguageModel {
+  if (isUsingFreeGoogleKey()) {
+    const mapped = FREE_GOOGLE_MODEL_MAP[modelId] ?? "gemini-3.5-flash";
+    return google(mapped);
+  }
+  return modelId;
+}
 
 export function getAiSetupHint(error: unknown): string | null {
   const message =
@@ -60,6 +66,19 @@ export async function generateEmbeddingSafe(
   const clean = text.trim().slice(0, 8000);
   if (!clean) return null;
   try {
+    if (isUsingFreeGoogleKey()) {
+      const { embedding } = await embed({
+        model: google.embedding("gemini-embedding-001"),
+        value: clean,
+        providerOptions: {
+          google: {
+            outputDimensionality: 1536,
+          },
+        },
+      });
+      return embedding;
+    }
+
     const { embedding } = await embed({
       model: EMBEDDING_MODEL,
       value: clean,
@@ -410,7 +429,7 @@ export async function generateStructuredVaultDraft(
   model = DEFAULT_CHAT_MODEL
 ) {
   const { output } = await generateText({
-    model,
+    model: resolveLanguageModel(model),
     output: Output.object({
       schema: GeneratedVaultSchema,
     }),

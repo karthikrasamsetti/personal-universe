@@ -23,6 +23,7 @@ import { getSessionOrNull } from "@/lib/session";
 import {
   DEFAULT_CHAT_MODEL,
   getAiSetupHint,
+  resolveLanguageModel,
   searchKnowledgeBase,
   upsertKnowledgeVector,
 } from "@/lib/ai";
@@ -158,7 +159,7 @@ export async function POST(req: Request) {
     const model: string = body.model || DEFAULT_CHAT_MODEL;
 
     const result = streamText({
-      model,
+      model: resolveLanguageModel(model),
       instructions: `You are the Personal Universe AI Co-Pilot for Karthik (default region: Kakinada, Andhra Pradesh).
 You have live tools to:
 1. Search his Second Brain (RAG over Interest Vaults, Past & Latest Journey, Notes, and Teaching Studio)

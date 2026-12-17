@@ -6,7 +6,13 @@ import { getDb } from "@/db";
 import { notesPosts, type TeachingOutline } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
-import { FAST_MODEL, DEFAULT_CHAT_MODEL, upsertKnowledgeVector, getAiSetupHint } from "@/lib/ai";
+import {
+  FAST_MODEL,
+  DEFAULT_CHAT_MODEL,
+  resolveLanguageModel,
+  upsertKnowledgeVector,
+  getAiSetupHint,
+} from "@/lib/ai";
 
 const CreatePostSchema = z.object({
   title: z.string().default(""),
@@ -69,7 +75,7 @@ export async function POST(request: Request) {
     try {
       if (parsed.generateTeachingOutline) {
         const { output } = await generateText({
-          model: DEFAULT_CHAT_MODEL,
+          model: resolveLanguageModel(DEFAULT_CHAT_MODEL),
           output: Output.object({ schema: TeachingOutlineSchema }),
           prompt: `Turn this raw software/tech note into a crisp, practical teaching outline so the author can teach it clearly to others:\n\nTitle: ${parsed.title}\nNotes: ${parsed.content}`,
         });
@@ -78,7 +84,7 @@ export async function POST(request: Request) {
 
       if (tags.length === 0) {
         const { output: meta } = await generateText({
-          model: FAST_MODEL,
+          model: resolveLanguageModel(FAST_MODEL),
           output: Output.object({
             schema: z.object({
               tags: z.array(z.string()).max(5),
@@ -156,7 +162,7 @@ export async function PATCH(request: Request) {
     if (body.generateTeachingOutline) {
       try {
         const { output } = await generateText({
-          model: DEFAULT_CHAT_MODEL,
+          model: resolveLanguageModel(DEFAULT_CHAT_MODEL),
           output: Output.object({ schema: TeachingOutlineSchema }),
           prompt: `Turn this note into a clear, practical software teaching lesson plan:\n\nTitle: ${existing.title}\nNotes: ${existing.content}`,
         });

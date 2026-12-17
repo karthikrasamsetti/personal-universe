@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@ai-sdk/gateway": "^4.0.172",
+    "@ai-sdk/google": "^4.0.143",
     "@ai-sdk/react": "^4.0.206",
     "@neondatabase/serverless": "^1.2.2",
     "@vercel/blob": "^2.9.0",
