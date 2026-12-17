@@ -7,7 +7,6 @@ import {
   Flame,
   Lock,
   Newspaper,
-  Sparkles,
   BookOpen,
   MapPin,
   ShieldCheck,
@@ -16,6 +15,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { getSessionOrNull } from "@/lib/session";
+import { BrandLogo } from "@/components/brand-logo";
 
 async function NavAuthAction() {
   const session = await getSessionOrNull();
@@ -103,9 +103,7 @@ export default function LandingPage() {
       <div className="sticky top-0 z-40 px-4 pt-3">
         <header className="surface-dock mx-auto flex max-w-6xl items-center justify-between rounded-2xl px-4 py-3 shadow-xl">
           <Link href="/" className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-400 text-zinc-950">
-              <Sparkles className="h-4 w-4" />
-            </span>
+            <BrandLogo size={34} />
             <span className="text-sm font-extrabold tracking-tight text-white">
               Personal Universe
             </span>

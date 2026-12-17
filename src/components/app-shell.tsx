@@ -15,7 +15,6 @@ import {
   BrainCircuit,
   Settings,
   LogOut,
-  Sparkles,
   Search,
   Plus,
   SunMedium,
@@ -29,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { CommandPalette } from "@/components/command-palette";
 import { QuickCaptureModal } from "@/components/quick-capture-modal";
 import { FocusTimer } from "@/components/focus-timer";
+import { BrandLogo } from "@/components/brand-logo";
 import type { WeatherSnapshot } from "@/lib/weather";
 
 const NAV_ITEMS = [
@@ -114,9 +114,7 @@ export function AppShell({
           {/* Brand + Live Weather */}
           <div className="flex items-center gap-3">
             <Link href="/pulse" className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-zinc-950 shadow-md shadow-amber-500/20">
-                <Sparkles className="h-4 w-4" />
-              </span>
+              <BrandLogo size={36} className="shadow-md shadow-amber-500/15" />
               <div className="hidden sm:block">
                 <p className="text-xs font-extrabold tracking-tight text-[var(--text-primary)]">
                   {userName}&apos;s Universe
