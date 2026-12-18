@@ -702,21 +702,27 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
 
         <div className="surface-elevated space-y-2 rounded-2xl p-4 text-xs text-[var(--text-secondary)]">
           <p className="font-bold text-[var(--text-primary)]">
-            How to Launch with Double-Tap / Power Gesture on Nothing Phone (2a):
+            Our Own Native Floating App — Universe Popup (.apk) for Nothing Phone (2a):
           </p>
           <ul className="list-disc space-y-1 pl-4">
             <li>
-              <strong>Instant Mini Popup (No Dashboard Wait):</strong> In{" "}
-              <em>Tap, Tap</em> or Nothing OS power shortcut, point to{" "}
-              <code>https://personal-universe-beryl.vercel.app/quick</code>{" "}
-              for a <code>&lt;250ms</code> Spend ₹ / Daily Note card, OR share from GPay/Chrome straight to <strong>Universe</strong>.
+              <strong>True Floating Dialog Over ANY App:</strong> No third-party apps needed! Pops up a translucent Spend ₹ + Daily Note + Voice Mic card over GPay/Instagram/WhatsApp without launching Chrome.
             </li>
             <li>
-              <strong>True Floating Dialog Over ANY App:</strong> Install{" "}
-              <em>HTTP Shortcuts</em> (free open-source Android app), generate a webhook token below, click <strong>Download Popup Preset</strong>, and bind it to Double-Tap Back (<em>Tap, Tap</em>). Double-tapping back pops a floating Android dialog without opening Chrome.
+              <strong>Built-In Phone Triggers:</strong> Built-in Back-Tap Detector toggle, Notification Shade Quick Tile (<em>Quick Spend &amp; Note</em>), Android Share Sheet (<em>Log to Universe</em>), and Digital Assistant / Power shortcut.
+            </li>
+            <li>
+              <strong>30-Second Setup:</strong> Download the APK below on your Nothing Phone (2a) → Install → Generate &amp; Copy your Bearer Token below → Paste it once inside Universe Popup!
             </li>
           </ul>
           <div className="flex flex-wrap gap-2 pt-2">
+            <a
+              href="/downloads/universe-popup.apk"
+              download="universe-popup.apk"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-2 text-[11px] font-bold text-zinc-950 transition hover:bg-emerald-300"
+            >
+              <Download className="h-3.5 w-3.5" /> Download Universe Popup APK (Android)
+            </a>
             <button
               type="button"
               onClick={() => {

@@ -41,3 +41,12 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# android companion build & local config
+/android-companion/.gradle/
+/android-companion/.idea/
+/android-companion/local.properties
+/android-companion/app/build/
+/android-companion/build/
+/android-companion/*.iml
+/android-companion/.kotlin/

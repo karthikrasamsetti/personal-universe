@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">Universe Popup</string>
+    <string name="tile_label">Quick Spend &amp; Note</string>
+    <string name="share_label">Log to Universe</string>
+    <string name="channel_knock_name">Back-Tap Gesture Listener</string>
+    <string name="channel_knock_desc">Keeps lightweight double-tap detector active so you can pop open Universe anywhere.</string>
+</resources>
