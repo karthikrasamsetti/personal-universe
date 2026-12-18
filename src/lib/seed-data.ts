@@ -70,6 +70,12 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "ICC Trophies (Capt)", value: "2024 T20 WC, 2025 CT" },
       ],
       tags: ["Cricket", "Team India", "Mumbai Indians", "Captain"],
+      watchlist: [
+        "[x] 264 ODI World Record Knock (Eden Gardens)",
+        "[x] 2024 T20 World Cup Captaincy Triumph",
+        "[x] 2025 Champions Trophy Title Victory",
+        "[ ] Track Upcoming ODI Milestones & Legacy Records",
+      ],
     },
     timeline: [
       {
@@ -135,6 +141,12 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "World Cup", value: "2011 Champion" },
       ],
       tags: ["Cricket", "Legend", "100 Centuries", "2011 WC"],
+      watchlist: [
+        "[x] Desert Storm Sharjah 1998",
+        "[x] First ODI Double Century 200* (2010)",
+        "[x] 2011 Cricket World Cup Triumph at Wankhede",
+        "[x] 100th International Century & Bharat Ratna",
+      ],
     },
     timeline: [
       {
@@ -200,6 +212,11 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "Home Fortress", value: "Eden Gardens / Wankhede" },
       ],
       tags: ["Cricket", "Team India", "BCCI", "ICC Champions"],
+      watchlist: [
+        "[x] 1983 & 2011 ODI World Cup Titles",
+        "[x] 2007 & 2024 T20 World Cup Victories",
+        "[ ] Track Upcoming India Test & White-Ball Series",
+      ],
     },
     timeline: [
       {
@@ -258,6 +275,10 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "Core Stars", value: "Rohit, Bumrah, SKY, Hardik" },
       ],
       tags: ["IPL", "Mumbai Indians", "Cricket", "Wankhede"],
+      watchlist: [
+        "[x] 5 IPL Championships (2013, 2015, 2017, 2019, 2020)",
+        "[ ] Next IPL Season Squad & Wankhede Fixtures",
+      ],
     },
     timeline: [
       {
@@ -316,6 +337,11 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "Core Skills", value: "Dubki, Lion Jump, Ankle Hold" },
       ],
       tags: ["Kabaddi", "Team India", "PKL", "Telugu Titans", "Raiders"],
+      watchlist: [
+        "[x] India Asian Games & Kabaddi World Cup Golds",
+        "[ ] Follow Pro Kabaddi League Live Matchups",
+        "[ ] Track Telugu Titans & Star Raiders Stats",
+      ],
     },
     timeline: [
       {
@@ -381,6 +407,11 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "Philosophy", value: "La Masia & Juego de Posición" },
       ],
       tags: ["Football", "Barca", "La Liga", "La Masia", "Culers"],
+      watchlist: [
+        "[x] 2009 & 2015 Historic Treble Seasons",
+        "[ ] Follow La Liga & UCL Spotify Camp Nou Nights",
+        "[ ] Track La Masia Breakthrough Talents",
+      ],
     },
     timeline: [
       {
@@ -439,6 +470,12 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "World Cup", value: "2022 Champion" },
       ],
       tags: ["Football", "Messi", "GOAT", "Argentina", "Barcelona"],
+      watchlist: [
+        "[x] 91 Goals Calendar Year Record (2012)",
+        "[x] 2022 FIFA World Cup Champion & Golden Ball",
+        "[x] Record 8x Ballon d'Or",
+        "[ ] Inter Miami & Argentina Final Career Chapter",
+      ],
     },
     timeline: [
       {
@@ -565,6 +602,11 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "Core Pillars", value: "7 Ideals (Sidhanthalu)" },
       ],
       tags: ["Janasena", "Andhra Pradesh", "Pawan Kalyan", "Governance"],
+      watchlist: [
+        "[x] 2024 Historic 100% Strike Rate Election Sweep",
+        "[ ] Track Kakinada / Pithapuram Constituency Updates",
+        "[ ] Follow AP Infrastructure & Governance Briefs",
+      ],
     },
     timeline: [
       {
@@ -622,6 +664,12 @@ export const INITIAL_VAULTS: SeedVault[] = [
         { label: "Focus", value: "Civic, Tech, Local Events" },
       ],
       tags: ["Kakinada", "Andhra Pradesh", "Local Radar", "Godavari"],
+      watchlist: [
+        "[x] Subbayya Gari Hotel Traditional Bhojanam",
+        "[x] Kotaiah Kaja Authentic Kakinada Kaja",
+        "[ ] Sunrise Ride at Hope Island & Coringa Mangroves",
+        "[ ] Uppada Beach Weekend Evening",
+      ],
     },
     timeline: [
       {

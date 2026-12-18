@@ -65,6 +65,7 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
       strengths: string[];
       gapsToReview: string[];
       interviewQuestions: string[];
+      resumeBullets?: string[];
       pitchSummary: string;
     };
   } | null>(null);
@@ -572,6 +573,20 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
                     ))}
                   </ul>
                 </div>
+
+                {coachResult.coach.resumeBullets &&
+                  coachResult.coach.resumeBullets.length > 0 && (
+                    <div className="surface-elevated rounded-2xl p-4">
+                      <p className="mb-2 font-bold text-emerald-400">
+                        Tailored Resume Highlights
+                      </p>
+                      <ul className="list-disc space-y-1.5 pl-4 text-[var(--text-secondary)]">
+                        {coachResult.coach.resumeBullets.map((b, i) => (
+                          <li key={i}>{b}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                 <div className="surface-elevated rounded-2xl p-4">
                   <p className="mb-1.5 font-bold text-[var(--text-primary)]">

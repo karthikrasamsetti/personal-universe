@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MapPin, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 export type LocalSpot = {
   id: string;
@@ -20,6 +21,7 @@ export function LocalSpotsWidget({
   initialSpots: LocalSpot[];
 }) {
   const [spots, setSpots] = useState<LocalSpot[]>(initialSpots);
+  const [filterCat, setFilterCat] = useState<string>("all");
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [area, setArea] = useState("Kakinada");
@@ -126,8 +128,28 @@ export function LocalSpotsWidget({
         </form>
       )}
 
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {["all", "food", "nature", "hangout", "civic", "travel"].map((cat) => (
+          <button
+            key={cat}
+            type="button"
+            onClick={() => setFilterCat(cat)}
+            className={cn(
+              "rounded-full border px-3 py-1 text-[11px] font-semibold capitalize transition",
+              filterCat === cat
+                ? "border-amber-400 bg-amber-400 text-zinc-950"
+                : "surface-elevated text-[var(--text-secondary)]"
+            )}
+          >
+            {cat}
+          </button>
+        ))}
+      </div>
+
       <div className="grid gap-3 sm:grid-cols-2">
-        {spots.map((s) => (
+        {spots
+          .filter((s) => filterCat === "all" || s.category === filterCat)
+          .map((s) => (
           <div
             key={s.id}
             className="surface-elevated flex flex-col justify-between rounded-2xl p-4"

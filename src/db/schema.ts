@@ -74,6 +74,7 @@ export type VaultMetadata = {
   keyStats?: Array<{ label: string; value: string }>;
   tags?: string[];
   accentColor?: string;
+  imageFocus?: "top" | "center" | "contain";
   watchlist?: string[];
   gallery?: Array<{ url: string; caption?: string }>;
 };

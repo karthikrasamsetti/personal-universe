@@ -33,6 +33,7 @@ const CoachSchema = z.object({
   strengths: z.array(z.string()),
   gapsToReview: z.array(z.string()),
   interviewQuestions: z.array(z.string()),
+  resumeBullets: z.array(z.string()),
   pitchSummary: z.string(),
 });
 
@@ -91,19 +92,23 @@ Tags: ${job.tags.join(", ")}`,
           matched.length > 0
             ? matched.map((m) => `Direct alignment on ${m.toUpperCase()}`)
             : [
-                "Strong full-stack TypeScript & Next.js architecture",
-                "Hands-on AI Agents & pgvector RAG project portfolio",
+                "4+ years QA Automation (Playwright, Selenium, Cypress) & CI/CD",
+                "Performance Engineering (JMeter, k6) + AI in QA test intelligence",
               ],
         gapsToReview: [
-          `Review ${job.company}'s product domain & scale expectations`,
-          "Prepare 2 concise stories on debugging & system design trade-offs",
+          `Review ${job.company}'s product domain, SLAs, & release cadence`,
+          "Prepare 2 concise metrics stories on cut test execution time & p95 bottleneck discovery",
         ],
         interviewQuestions: [
-          `How would you architect a scalable ${job.title} system from scratch?`,
-          "Walk through a complex production performance or database issue you solved.",
-          "How do you evaluate reliability, latency, and cost in modern web/AI apps?",
+          `How would you design a scalable ${job.title} automation + performance strategy?`,
+          "Walk through a production latency bottleneck you uncovered with k6 or JMeter.",
+          "How are you using AI in QA (self-healing locators, test generation, or LLM evaluation)?",
         ],
-        pitchSummary: `Hi ${job.company} team — I'm a software engineer building production Next.js, TypeScript, Postgres, and AI-agent applications, and I'd love to contribute to the ${job.title} role.`,
+        resumeBullets: [
+          `Architected Playwright/Selenium E2E + API automation suites cutting regression cycles across CI/CD.`,
+          `Executed JMeter & k6 load/stress tests enforcing p95 SLA thresholds and isolating DB/API bottlenecks; integrated AI-assisted failure triage.`,
+        ],
+        pitchSummary: `Hi ${job.company} team — I'm Karthik, a QA Automation & Performance Engineer with 4+ years of experience (Playwright, Selenium, k6, JMeter) applying AI in QA, and I'd love to contribute to the ${job.title} role.`,
       },
     });
   }

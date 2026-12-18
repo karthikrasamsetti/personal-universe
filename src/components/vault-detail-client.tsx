@@ -289,6 +289,19 @@ export function VaultDetailClient({
     }
   }
 
+  async function handleSetHeroFocus(focus: "top" | "center" | "contain") {
+    const res = await fetch(`/api/vaults/${vault.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ metadata: { imageFocus: focus } }),
+    });
+    const data = await res.json();
+    if (res.ok && data.vault) {
+      setVault(data.vault);
+      toast.success(`Portrait framing: ${focus}`);
+    }
+  }
+
   const checklist = vault.metadata?.watchlist ?? [];
 
   async function saveWatchlist(nextList: string[]) {
@@ -481,8 +494,40 @@ export function VaultDetailClient({
           <img
             src={heroBg}
             alt={vault.name}
-            className="h-full w-full object-cover object-top"
+            className={cn(
+              "h-full w-full transition-all",
+              vault.metadata?.imageFocus === "contain"
+                ? "bg-black/80 object-contain p-4"
+                : vault.metadata?.imageFocus === "center"
+                  ? "object-cover object-center"
+                  : "object-cover object-top"
+            )}
           />
+          <div className="absolute right-4 top-4 z-10 flex items-center gap-1 rounded-full border border-white/15 bg-black/60 p-1 backdrop-blur">
+            {(["top", "center", "contain"] as const).map((focus) => {
+              const active =
+                (vault.metadata?.imageFocus ?? "top") === focus;
+              return (
+                <button
+                  key={focus}
+                  type="button"
+                  onClick={() => handleSetHeroFocus(focus)}
+                  className={cn(
+                    "rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase transition",
+                    active
+                      ? "bg-amber-400 text-zinc-950"
+                      : "text-zinc-300 hover:text-white"
+                  )}
+                >
+                  {focus === "top"
+                    ? "Face Top"
+                    : focus === "center"
+                      ? "Center"
+                      : "Fit"}
+                </button>
+              );
+            })}
+          </div>
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
           <div className="absolute bottom-5 left-6 right-6 flex items-end gap-4">
             {hasSeparateCrest && (

@@ -21,6 +21,8 @@ import {
   Flame,
   BookmarkCheck,
   Trophy,
+  Volume2,
+  Square,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CATEGORY_META, cn, formatRelativeDate } from "@/lib/utils";
@@ -121,6 +123,35 @@ export function PulseClient({
   const [selectedSource, setSelectedSource] = useState("all");
   const [refreshing, setRefreshing] = useState(false);
   const [aiWarning, setAiWarning] = useState<string | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+
+  function toggleAudioBriefing() {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      toast.info("Audio speech synthesis is not supported in this browser.");
+      return;
+    }
+    if (speaking) {
+      window.speechSynthesis.cancel();
+      setSpeaking(false);
+      return;
+    }
+    if (!briefing) return;
+    const script = [
+      briefing.headline,
+      briefing.summaryMarkdown.replace(/[#*_`>]/g, " "),
+      briefing.teachingPrompt ? `What to teach today: ${briefing.teachingPrompt}` : "",
+      briefing.improvementNudge ? `Improvement focus: ${briefing.improvementNudge}` : "",
+    ]
+      .filter(Boolean)
+      .join(". ");
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(script);
+    utterance.rate = 1.02;
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+    setSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  }
 
   const [habits, setHabits] = useState<Habit[]>(initialHabits);
   const [logs, setLogs] = useState<HabitLog[]>(initialLogs);
@@ -497,12 +528,31 @@ export function PulseClient({
                 <Sparkles className="h-3.5 w-3.5" />
                 {briefing ? `Briefing · ${briefing.briefingDate}` : "Morning Digest"}
               </span>
-              <Link
-                href="/ai"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-amber-400 hover:underline"
-              >
-                Ask AI <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              <div className="flex items-center gap-3">
+                {briefing && (
+                  <button
+                    type="button"
+                    onClick={toggleAudioBriefing}
+                    className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3 py-1 text-[11px] font-semibold text-emerald-400 transition hover:border-emerald-400/40"
+                  >
+                    {speaking ? (
+                      <>
+                        <Square className="h-3 w-3 fill-current" /> Stop Audio
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3.5 w-3.5" /> Listen (1m)
+                      </>
+                    )}
+                  </button>
+                )}
+                <Link
+                  href="/ai"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-amber-400 hover:underline"
+                >
+                  Ask AI <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             </div>
 
             {briefing ? (

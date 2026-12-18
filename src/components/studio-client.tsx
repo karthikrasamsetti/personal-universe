@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
+import { QaSnippetsDrawer } from "@/components/qa-snippets-drawer";
 import { ImageUploader } from "@/components/image-uploader";
 import { VoiceMicButton } from "@/components/voice-mic-button";
 import { MarkdownView } from "@/components/markdown-view";
@@ -215,19 +216,28 @@ export function StudioClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={studyCards.length === 0}
-          onClick={() => {
-            setFlashIdx(0);
-            setFlashFlipped(false);
-            setFlashcardsOpen(true);
-          }}
-          className="surface-elevated inline-flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold text-amber-400 transition hover:border-amber-400/40 disabled:opacity-40"
-        >
-          <Layers className="h-4 w-4" />
-          Flashcards Deck ({studyCards.length})
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <QaSnippetsDrawer
+            onInsertToStudio={(snippetTitle, snippetBody) => {
+              setTitle(snippetTitle);
+              setContent(snippetBody);
+              setPostType("teaching");
+            }}
+          />
+          <button
+            type="button"
+            disabled={studyCards.length === 0}
+            onClick={() => {
+              setFlashIdx(0);
+              setFlashFlipped(false);
+              setFlashcardsOpen(true);
+            }}
+            className="surface-elevated inline-flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold text-amber-400 transition hover:border-amber-400/40 disabled:opacity-40"
+          >
+            <Layers className="h-4 w-4" />
+            Flashcards Deck ({studyCards.length})
+          </button>
+        </div>
       </div>
 
       {aiWarning && (
