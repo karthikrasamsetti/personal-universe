@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, count, eq, lt, sql } from "drizzle-orm";
+import { count, eq, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   interestVaults,
@@ -15,7 +15,7 @@ import {
   watchlistItems,
 } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
-import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
+import { pruneOldFeedRows } from "@/lib/retention";
 
 const NEON_FREE_MB = 512;
 const BLOB_FREE_FILES_SOFT = 1000;
@@ -155,27 +155,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
   }
 
-  const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
-  const db = getDb();
-
-  const [deletedNews, deletedTech] = await Promise.all([
-    db
-      .delete(newsItems)
-      .where(lt(newsItems.fetchedAt, cutoff))
-      .returning({ id: newsItems.id }),
-    db
-      .delete(techArticles)
-      .where(
-        and(lt(techArticles.publishedAt, cutoff), eq(techArticles.isBookmarked, false))
-      )
-      .returning({ id: techArticles.id }),
-  ]);
-
-  invalidateCacheTags(CACHE_TAGS.pulse, CACHE_TAGS.tech);
-
-  return NextResponse.json({
-    prunedNews: deletedNews.length,
-    prunedTech: deletedTech.length,
-    cutoffDate: cutoff.toISOString(),
-  });
+  const result = await pruneOldFeedRows(10, 14);
+  return NextResponse.json(result);
 }

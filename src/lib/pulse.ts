@@ -8,6 +8,7 @@ import { refreshNewsForAllVaults } from "@/lib/rss";
 import { refreshLatestJobs } from "@/lib/jobs";
 import { refreshTechNews } from "@/lib/tech-news";
 import { sendPushNotificationToAll } from "@/lib/web-push";
+import { pruneOldFeedRows } from "@/lib/retention";
 import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 import {
   FAST_MODEL,
@@ -54,6 +55,12 @@ export async function runDailyPulseRefresh(overrideLocation?: string) {
     refreshLatestJobs(),
     refreshTechNews(),
   ]);
+
+  // Automatically keep Neon Free Postgres lean by removing stale transient feeds (>10d RSS, >14d unsaved jobs/tech)
+  const retention = await pruneOldFeedRows(10, 14).catch((err) => {
+    console.warn("[Retention] Auto-prune skipped:", err);
+    return { prunedNews: 0, prunedTech: 0, prunedJobs: 0 };
+  });
 
   const recentNews = await db
     .select()
@@ -184,6 +191,8 @@ Produce:
     insertedCount,
     jobsInserted: jobsResult.insertedCount,
     techInserted: techResult.insertedCount,
+    prunedCount:
+      retention.prunedNews + retention.prunedTech + retention.prunedJobs,
     news: recentNews,
     briefing: briefingRecord,
     aiWarning,

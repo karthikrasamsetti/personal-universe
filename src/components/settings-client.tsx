@@ -126,7 +126,7 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
       const data = await res.json();
       if (res.ok) {
         toast.success(
-          `Cleaned ${data.prunedNews} old news & ${data.prunedTech} old tech items!`
+          `Cleaned ${data.prunedNews} news, ${data.prunedTech} tech & ${data.prunedJobs ?? 0} unsaved jobs!`
         );
         await refreshTelemetry();
         router.refresh();
@@ -1052,7 +1052,8 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <p className="text-[11px] text-[var(--text-muted)]">
-                Tip: Using Wiki/Google image URLs costs zero Vercel Blob storage; prune older RSS articles anytime to keep DB lean.
+                <strong className="text-emerald-400">Auto-Prune ON:</strong>{" "}
+                Sync automatically deletes &gt;10d transient news &amp; &gt;14d unsaved jobs/tech (saved items &amp; Vaults stay safe).
               </p>
               <button
                 type="button"
@@ -1061,7 +1062,7 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
                 className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-amber-400 hover:border-amber-400/40"
               >
                 <RefreshCw className={cn("h-3 w-3", pruning && "animate-spin")} />
-                {pruning ? "Cleaning..." : "Prune >14d Old News"}
+                {pruning ? "Cleaning..." : "Prune Old News Now"}
               </button>
             </div>
           </div>
