@@ -239,17 +239,28 @@ export function PulseClient({
   const vaultMap = new Map(vaultStrip.map((v) => [v.id, v]));
 
   function resolveNewsMedia(item: NewsItem, index: number): string {
-    const rotated =
-      vaultStrip.length > 0
-        ? vaultStrip[(index * 3 + 1) % vaultStrip.length]
-        : undefined;
-    const rotatedImg = rotated?.coverUrl || rotated?.imageUrl || "/images/hero-universe.jpg";
-    if (brokenUrls[item.id]) return rotatedImg;
+    const titleLower = `${item.title} ${item.summary ?? ""}`.toLowerCase();
+    const keywordVault = vaultStrip.find((v) => {
+      const slugWord = v.name.toLowerCase().split(/[\s&]+/)[0];
+      return slugWord && titleLower.includes(slugWord);
+    });
+    const categoryVaults = vaultStrip.filter((v) => v.category === item.category);
+    const matchedVault =
+      keywordVault ??
+      (item.vaultId ? vaultMap.get(item.vaultId) : undefined) ??
+      (categoryVaults.length > 0
+        ? categoryVaults[index % categoryVaults.length]
+        : undefined);
+    const fallbackImg =
+      matchedVault?.coverUrl ||
+      matchedVault?.imageUrl ||
+      "/images/hero-universe.jpg";
+
+    if (brokenUrls[item.id]) return fallbackImg;
     if (item.imageUrl && item.imageUrl.trim().length > 0) {
       return item.imageUrl;
     }
-    const matchedVault = item.vaultId ? vaultMap.get(item.vaultId) : undefined;
-    return matchedVault?.coverUrl || matchedVault?.imageUrl || rotatedImg;
+    return fallbackImg;
   }
 
   const dayNumber = Number(todayKey.slice(-2)) || 1;

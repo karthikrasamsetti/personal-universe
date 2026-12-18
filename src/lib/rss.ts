@@ -1,5 +1,5 @@
 import { XMLParser } from "fast-xml-parser";
-import { eq, desc } from "drizzle-orm";
+import { and, desc, eq, like } from "drizzle-orm";
 import { getDb } from "@/db";
 import { interestVaults, newsItems } from "@/db/schema";
 
@@ -65,17 +65,17 @@ export const TRUSTED_RSS_FEEDS: TrustedFeed[] = [
   {
     source: "Cricket Matchday",
     category: "cricket",
-    url: "https://news.google.com/rss/search?q=India+cricket+OR+Mumbai+Indians+IPL+match+score+schedule&hl=en-IN&gl=IN&ceid=IN:en",
+    url: "https://www.bing.com/news/search?q=India+cricket+OR+Mumbai+Indians+IPL+match&format=rss&mkt=en-IN",
   },
   {
     source: "PKL & Kabaddi Radar",
     category: "kabaddi",
-    url: "https://news.google.com/rss/search?q=Pro+Kabaddi+League+OR+India+kabaddi+match+schedule&hl=en-IN&gl=IN&ceid=IN:en",
+    url: "https://www.bing.com/news/search?q=Pro+Kabaddi+League+OR+Telugu+Titans+OR+India+kabaddi&format=rss&mkt=en-IN",
   },
   {
     source: "Barca Matchday",
     category: "football",
-    url: "https://news.google.com/rss/search?q=FC+Barcelona+OR+Lionel+Messi+match+result+fixture&hl=en-IN&gl=IN&ceid=IN:en",
+    url: "https://www.bing.com/news/search?q=FC+Barcelona+OR+Lionel+Messi+match&format=rss&mkt=en-IN",
   },
 ];
 
@@ -90,11 +90,57 @@ function stripHtml(html: string): string {
     .trim();
 }
 
+function normalizeNewsUrl(rawLink: string): string {
+  const link = rawLink.trim();
+  if (!link) return "";
+  try {
+    if (link.includes("bing.com/news/apiclick.aspx")) {
+      const target = new URL(link).searchParams.get("url");
+      if (target && /^https?:\/\//i.test(target)) {
+        return target;
+      }
+    }
+  } catch {
+    // keep raw link
+  }
+  return link;
+}
+
+function upgradeImageUrl(rawUrl: string): string {
+  let url = rawUrl.trim();
+  if (!url || !/^https?:\/\//i.test(url)) return "";
+  if (/1x1|pixel|spacer|doubleclick|googlesyndication|rsslogo\.gif/i.test(url)) {
+    return "";
+  }
+  if (url.startsWith("http://www.bing.com/th") || url.startsWith("https://www.bing.com/th")) {
+    url = url.replace(/^http:\/\//i, "https://");
+    if (!/[?&]w=/.test(url)) {
+      url += (url.includes("?") ? "&" : "?") + "w=800&h=450&c=14";
+    }
+  }
+  return url;
+}
+
 function extractRssImage(
   item: Record<string, unknown>,
   rawHtmlDesc: string
 ): string {
   const candidates: Array<unknown> = [];
+
+  // Bing News <News:Image>
+  const newsImg = item["News:Image"];
+  if (typeof newsImg === "string") candidates.push(newsImg);
+
+  // <media:group> -> media:content
+  const mediaGroup = item["media:group"] as Record<string, unknown> | undefined;
+  const groupContent = mediaGroup?.["media:content"];
+  if (Array.isArray(groupContent)) {
+    for (const m of groupContent) {
+      candidates.push((m as Record<string, unknown>)?.["@_url"]);
+    }
+  } else if (groupContent && typeof groupContent === "object") {
+    candidates.push((groupContent as Record<string, unknown>)["@_url"]);
+  }
 
   const mediaContent = item["media:content"];
   if (Array.isArray(mediaContent)) {
@@ -124,14 +170,17 @@ function extractRssImage(
     }
   }
 
-  const imgMatch = /<img[^>]+src=["']([^"']+)["']/i.exec(rawHtmlDesc);
-  if (imgMatch?.[1]) candidates.push(imgMatch[1]);
+  const encodedHtml =
+    typeof item["content:encoded"] === "string" ? item["content:encoded"] : "";
+  for (const htmlBlock of [rawHtmlDesc, encodedHtml]) {
+    const imgMatch = /<img[^>]+src=["']([^"']+)["']/i.exec(htmlBlock);
+    if (imgMatch?.[1]) candidates.push(imgMatch[1]);
+  }
 
   for (const raw of candidates) {
-    const url = typeof raw === "string" ? raw.trim() : "";
-    if (!url || !/^https?:\/\//i.test(url)) continue;
-    if (/1x1|pixel|spacer|doubleclick|googlesyndication/i.test(url)) continue;
-    return url;
+    if (typeof raw !== "string") continue;
+    const upgraded = upgradeImageUrl(raw);
+    if (upgraded) return upgraded;
   }
   return "";
 }
@@ -212,14 +261,17 @@ export async function fetchRssFeed(
           | Record<string, unknown>
           | string
           | undefined;
+        const bingSource =
+          typeof item["News:Source"] === "string" ? item["News:Source"] : "";
         const sourceName =
-          typeof sourceObj === "object" && sourceObj !== null
+          bingSource ||
+          (typeof sourceObj === "object" && sourceObj !== null
             ? String(sourceObj["#text"] ?? fallbackSource)
             : typeof sourceObj === "string"
               ? sourceObj
               : rawTitle.includes(" - ") && fallbackSource === "Google News"
                 ? rawTitle.split(" - ").pop() ?? fallbackSource
-                : fallbackSource;
+                : fallbackSource);
 
         const cleanTitle =
           fallbackSource === "Google News" && rawTitle.includes(" - ")
@@ -227,10 +279,11 @@ export async function fetchRssFeed(
             : rawTitle.trim();
 
         const linkRaw = item.link;
-        const link =
+        const rawLinkStr =
           typeof linkRaw === "object" && linkRaw !== null
             ? String((linkRaw as Record<string, unknown>)["@_href"] ?? "")
             : String(linkRaw ?? "");
+        const link = normalizeNewsUrl(rawLinkStr);
 
         const pubRaw = item.pubDate ?? item.updated ?? item.published;
         const pubDate = pubRaw ? new Date(String(pubRaw)) : new Date();
@@ -256,20 +309,93 @@ export async function fetchRssFeed(
   }
 }
 
-export async function fetchGoogleNewsRss(
+export async function fetchTopicNewsRss(
   query: string,
   limit = 6
 ): Promise<ParsedRssItem[]> {
   if (!query.trim()) return [];
   const encoded = encodeURIComponent(query.trim());
-  const rssUrl = `https://news.google.com/rss/search?q=${encoded}&hl=en-IN&gl=IN&ceid=IN:en`;
-  return fetchRssFeed(rssUrl, "Google News", limit);
+  const bingUrl = `https://www.bing.com/news/search?q=${encoded}&format=rss&mkt=en-IN`;
+  const bingItems = await fetchRssFeed(bingUrl, "Bing News", limit);
+  if (bingItems.length > 0) return bingItems;
+
+  const googleUrl = `https://news.google.com/rss/search?q=${encoded}&hl=en-IN&gl=IN&ceid=IN:en`;
+  return fetchRssFeed(googleUrl, "Google News", limit);
+}
+
+export const fetchGoogleNewsRss = fetchTopicNewsRss;
+
+async function saveNewsWithImageUpgrade(
+  db: ReturnType<typeof getDb>,
+  params: {
+    vaultId: string | null;
+    category: string;
+    item: ParsedRssItem;
+    resolvedImg: string;
+    hasRealPhoto: boolean;
+  }
+) {
+  const { vaultId, category, item, resolvedImg, hasRealPhoto } = params;
+  if (hasRealPhoto) {
+    const res = await db
+      .insert(newsItems)
+      .values({
+        id: crypto.randomUUID(),
+        vaultId,
+        category,
+        title: item.title,
+        source: item.source,
+        url: item.url,
+        imageUrl: resolvedImg,
+        summary: item.summary,
+        publishedAt: item.publishedAt,
+        fetchedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: newsItems.url,
+        set: {
+          imageUrl: resolvedImg,
+          fetchedAt: new Date(),
+        },
+      })
+      .returning({ id: newsItems.id });
+    return res.length;
+  }
+
+  const res = await db
+    .insert(newsItems)
+    .values({
+      id: crypto.randomUUID(),
+      vaultId,
+      category,
+      title: item.title,
+      source: item.source,
+      url: item.url,
+      imageUrl: resolvedImg,
+      summary: item.summary,
+      publishedAt: item.publishedAt,
+      fetchedAt: new Date(),
+    })
+    .onConflictDoNothing({ target: newsItems.url })
+    .returning({ id: newsItems.id });
+  return res.length;
 }
 
 export async function refreshNewsForAllVaults(
   locationQuery = "Kakinada Andhra Pradesh"
 ) {
   const db = getDb();
+
+  // Remove old Google News wrapper rows that only stored local duplicate covers
+  await db
+    .delete(newsItems)
+    .where(
+      and(
+        like(newsItems.url, "%news.google.com%"),
+        like(newsItems.imageUrl, "/images/%")
+      )
+    );
+
   const vaults = await db
     .select()
     .from(interestVaults)
@@ -283,7 +409,7 @@ export async function refreshNewsForAllVaults(
     }
   }
 
-  // 1. Fetch Google News RSS tailored per active vault
+  // 1. Fetch Bing News RSS (with real <News:Image> & publisher URLs) per active vault
   const vaultTasks = vaults
     .filter((v) => v.newsQuery.trim().length > 0)
     .map(async (vault) => {
@@ -291,41 +417,39 @@ export async function refreshNewsForAllVaults(
         vault.category === "local" && locationQuery
           ? locationQuery
           : vault.newsQuery;
-      const items = await fetchGoogleNewsRss(query, 4);
+      const items = await fetchTopicNewsRss(query, 4);
       const galleryPool = (vault.metadata?.gallery ?? [])
         .map((g) => g.url)
         .filter(Boolean);
       const fallbackPool = Array.from(
-        new Set([vault.coverUrl, vault.imageUrl, ...galleryPool].filter(Boolean))
+        new Set([...galleryPool, vault.coverUrl, vault.imageUrl].filter(Boolean))
+      );
+
+      const ogFallbacks = await Promise.all(
+        items.map((it, i) =>
+          !it.imageUrl && i < 4 ? fetchOgImageSafe(it.url) : Promise.resolve("")
+        )
       );
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
+        const livePhoto = item.imageUrl || ogFallbacks[i] || "";
         const fallbackImg =
-          fallbackPool[i % Math.max(1, fallbackPool.length)] ?? "";
-        const resolvedImg = item.imageUrl || fallbackImg;
+          fallbackPool[(i + vault.sortOrder) % Math.max(1, fallbackPool.length)] ??
+          "";
+        const resolvedImg = livePhoto || fallbackImg;
 
-        const res = await db
-          .insert(newsItems)
-          .values({
-            id: crypto.randomUUID(),
-            vaultId: vault.id,
-            category: vault.category,
-            title: item.title,
-            source: item.source,
-            url: item.url,
-            imageUrl: resolvedImg,
-            summary: item.summary,
-            publishedAt: item.publishedAt,
-            fetchedAt: new Date(),
-          })
-          .onConflictDoNothing({ target: newsItems.url })
-          .returning({ id: newsItems.id });
-        insertedCount += res.length;
+        insertedCount += await saveNewsWithImageUpgrade(db, {
+          vaultId: vault.id,
+          category: vault.category,
+          item,
+          resolvedImg,
+          hasRealPhoto: Boolean(livePhoto),
+        });
       }
     });
 
-  // 2. Fetch direct trusted editorial RSS feeds (ESPNcricinfo, BBC Sport, ESPN FC, The Hindu)
+  // 2. Fetch direct trusted editorial RSS feeds (ESPNcricinfo, BBC Sport, ESPN FC, The Hindu, Bing Matchdays)
   const trustedTasks = TRUSTED_RSS_FEEDS.map(async (feed) => {
     const items = await fetchRssFeed(feed.url, feed.source, 8);
     const filtered = feed.keywordFilter
@@ -341,9 +465,9 @@ export async function refreshNewsForAllVaults(
     const fallbackPool = Array.from(
       new Set(
         [
+          ...galleryPool,
           matchedVault?.coverUrl,
           matchedVault?.imageUrl,
-          ...galleryPool,
         ].filter(Boolean) as string[]
       )
     );
@@ -356,28 +480,18 @@ export async function refreshNewsForAllVaults(
 
     for (let i = 0; i < filtered.length; i++) {
       const item = filtered[i];
-      let resolvedImg = item.imageUrl || ogImages[i] || "";
-      if (!resolvedImg && fallbackPool.length > 0) {
-        resolvedImg = fallbackPool[i % fallbackPool.length] ?? "";
-      }
+      const livePhoto = item.imageUrl || ogImages[i] || "";
+      const fallbackImg =
+        fallbackPool[i % Math.max(1, fallbackPool.length)] ?? "";
+      const resolvedImg = livePhoto || fallbackImg;
 
-      const res = await db
-        .insert(newsItems)
-        .values({
-          id: crypto.randomUUID(),
-          vaultId: matchedVault?.id ?? null,
-          category: feed.category,
-          title: item.title,
-          source: item.source,
-          url: item.url,
-          imageUrl: resolvedImg,
-          summary: item.summary,
-          publishedAt: item.publishedAt,
-          fetchedAt: new Date(),
-        })
-        .onConflictDoNothing({ target: newsItems.url })
-        .returning({ id: newsItems.id });
-      insertedCount += res.length;
+      insertedCount += await saveNewsWithImageUpgrade(db, {
+        vaultId: matchedVault?.id ?? null,
+        category: feed.category,
+        item,
+        resolvedImg,
+        hasRealPhoto: Boolean(livePhoto),
+      });
     }
   });
 
