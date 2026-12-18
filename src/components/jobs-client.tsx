@@ -16,6 +16,8 @@ import {
   Sparkles,
   FileText,
   Save,
+  LayoutGrid,
+  List,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
@@ -41,6 +43,7 @@ const STATUS_TABS = ["all", "new", "saved", "applied", "interview"] as const;
 export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
   const [jobs, setJobs] = useState<JobListing[]>(initialJobs);
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [boardView, setBoardView] = useState<"list" | "board">("list");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -294,33 +297,155 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
         </div>
       </div>
 
-      {/* Status Pipeline Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {STATUS_TABS.map((tab) => {
-          const count =
-            tab === "all"
-              ? jobs.filter((j) => j.status !== "archived").length
-              : jobs.filter((j) => j.status === tab).length;
-          return (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setStatusFilter(tab)}
-              className={cn(
-                "shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold capitalize transition",
-                statusFilter === tab
-                  ? "border-amber-400 bg-amber-400 text-zinc-950"
-                  : "surface-elevated text-[var(--text-secondary)]"
-              )}
-            >
-              {tab} ({count})
-            </button>
-          );
-        })}
+      {/* Status Pipeline Tabs + List / Board View Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {STATUS_TABS.map((tab) => {
+            const count =
+              tab === "all"
+                ? jobs.filter((j) => j.status !== "archived").length
+                : jobs.filter((j) => j.status === tab).length;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => {
+                  setStatusFilter(tab);
+                  if (boardView === "board") setBoardView("list");
+                }}
+                className={cn(
+                  "pressable shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold capitalize transition",
+                  statusFilter === tab && boardView === "list"
+                    ? "border-amber-400 bg-amber-400 text-zinc-950"
+                    : "surface-elevated text-[var(--text-secondary)]"
+                )}
+              >
+                {tab} ({count})
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="surface-card flex shrink-0 items-center gap-1 rounded-xl p-1">
+          <button
+            type="button"
+            onClick={() => setBoardView("list")}
+            className={cn(
+              "pressable inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition",
+              boardView === "list"
+                ? "bg-amber-400 text-zinc-950"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            )}
+          >
+            <List className="h-3.5 w-3.5" />
+            List
+          </button>
+          <button
+            type="button"
+            onClick={() => setBoardView("board")}
+            className={cn(
+              "pressable inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold transition",
+              boardView === "board"
+                ? "bg-amber-400 text-zinc-950"
+                : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+            )}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" />
+            Pipeline
+          </button>
+        </div>
       </div>
 
-      {/* Jobs Grid */}
-      {filtered.length === 0 ? (
+      {boardView === "board" ? (
+        <div className="grid gap-4 md:grid-cols-3">
+          {(["saved", "applied", "interview"] as const).map((colStatus) => {
+            const colJobs = jobs.filter(
+              (j) =>
+                j.status === colStatus &&
+                (categoryFilter === "all" || j.category === categoryFilter) &&
+                (!search.trim() ||
+                  `${j.title} ${j.company} ${j.location}`
+                    .toLowerCase()
+                    .includes(search.toLowerCase()))
+            );
+            const colColor =
+              colStatus === "interview"
+                ? "text-sky-400 border-sky-400/30"
+                : colStatus === "applied"
+                  ? "text-emerald-400 border-emerald-400/30"
+                  : "text-amber-400 border-amber-400/30";
+
+            return (
+              <div
+                key={colStatus}
+                className={cn(
+                  "surface-card flex flex-col gap-3 rounded-3xl border p-4",
+                  colColor.split(" ")[1]
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className={cn(
+                      "text-xs font-extrabold uppercase tracking-wider",
+                      colColor.split(" ")[0]
+                    )}
+                  >
+                    {colStatus} ({colJobs.length})
+                  </span>
+                </div>
+                {colJobs.length === 0 ? (
+                  <p className="rounded-2xl border border-dashed border-[var(--border-hairline)] p-4 text-center text-[11px] text-[var(--text-muted)]">
+                    Move jobs to {colStatus} from the List view.
+                  </p>
+                ) : (
+                  <div className="space-y-2.5">
+                    {colJobs.map((job) => (
+                      <div
+                        key={job.id}
+                        className="surface-elevated space-y-2 rounded-2xl p-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="line-clamp-2 text-xs font-bold text-[var(--text-primary)]">
+                              {job.title}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+                              {job.company} · {job.location}
+                            </p>
+                          </div>
+                          <a
+                            href={job.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="shrink-0 text-amber-400"
+                            title="Open listing"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </a>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 pt-1">
+                          {(["saved", "applied", "interview"] as const)
+                            .filter((nextStatus) => nextStatus !== colStatus)
+                            .map((nextStatus) => (
+                              <button
+                                key={nextStatus}
+                                type="button"
+                                onClick={() => handleUpdateStatus(job, nextStatus)}
+                                className="pressable rounded-lg bg-black/30 px-2 py-1 text-[10px] font-semibold capitalize text-[var(--text-secondary)] hover:text-amber-400"
+                              >
+                                → {nextStatus}
+                              </button>
+                            ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="surface-card rounded-3xl p-10 text-center">
           <Briefcase className="mx-auto mb-3 h-8 w-8 text-amber-400" />
           <p className="text-sm font-semibold text-[var(--text-primary)]">

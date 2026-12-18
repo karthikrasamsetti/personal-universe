@@ -147,6 +147,8 @@ export function PulseClient({
   const [refreshing, setRefreshing] = useState(false);
   const [aiWarning, setAiWarning] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [focusOnly, setFocusOnly] = useState(false);
+  const [readIds, setReadIds] = useState<Record<string, boolean>>({});
 
   function toggleAudioBriefing() {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) {
@@ -205,6 +207,14 @@ export function PulseClient({
         ) {
           setViewMode(savedLayout);
         }
+        if (window.localStorage.getItem("pu_pulse_focus") === "1") {
+          setFocusOnly(true);
+        }
+        const savedRead = window.localStorage.getItem("pu_read_news");
+        if (savedRead) {
+          const parsed = JSON.parse(savedRead) as Record<string, boolean>;
+          if (parsed && typeof parsed === "object") setReadIds(parsed);
+        }
       } catch {
         // ignore
       }
@@ -233,6 +243,32 @@ export function PulseClient({
     } catch {
       // ignore
     }
+  }
+
+  function toggleFocusMode() {
+    setFocusOnly((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("pu_pulse_focus", next ? "1" : "0");
+      } catch {
+        // ignore
+      }
+      toast.success(next ? "Focus Cockpit ON" : "Full Universe Feed restored");
+      return next;
+    });
+  }
+
+  function markNewsRead(id: string) {
+    setReadIds((prev) => {
+      if (prev[id]) return prev;
+      const next = { ...prev, [id]: true };
+      try {
+        window.localStorage.setItem("pu_read_news", JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   }
 
   const todayKey = new Date().toISOString().slice(0, 10);
@@ -419,6 +455,33 @@ export function PulseClient({
   const leadStory = filteredNews[0] ?? null;
   const remainingStories = filteredNews.slice(1);
 
+  const nowRef = new Date();
+  const currentMonthKey = todayKey.slice(0, 7);
+  const daysLeftMonth = Math.max(
+    1,
+    new Date(nowRef.getFullYear(), nowRef.getMonth() + 1, 0).getDate() -
+      nowRef.getDate() +
+      1
+  );
+  const todaySpend = initialExpenses
+    .filter((e) => e.entryType === "expense" && e.logDate === todayKey)
+    .reduce((acc, e) => acc + e.amount, 0);
+  const monthSpend = initialExpenses
+    .filter(
+      (e) => e.entryType === "expense" && e.logDate.startsWith(currentMonthKey)
+    )
+    .reduce((acc, e) => acc + e.amount, 0);
+  const safeDailyBudget = Math.round(
+    Math.max(0, monthlyBudget - monthSpend) / daysLeftMonth
+  );
+  const latestWeightVal = initialHealth.find(
+    (h) => Number.isFinite(Number(h.weightKg)) && Number(h.weightKg) > 20
+  )?.weightKg;
+  const doneHabitsToday = logs.filter(
+    (l) => l.logDate === todayKey && l.completed
+  ).length;
+  const upcomingEvent = initialCountdowns[0] ?? null;
+
   return (
     <div className="space-y-6">
       {/* Top Editorial Bento Header */}
@@ -451,8 +514,21 @@ export function PulseClient({
             <div className="flex shrink-0 flex-wrap gap-2">
               <button
                 type="button"
+                onClick={toggleFocusMode}
+                className={cn(
+                  "pressable inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold transition",
+                  focusOnly
+                    ? "border border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                    : "surface-elevated text-[var(--text-primary)] hover:border-amber-400/40"
+                )}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-amber-400" />
+                {focusOnly ? "Focus: ON" : "Focus"}
+              </button>
+              <button
+                type="button"
                 onClick={handleDetectLocation}
-                className="surface-elevated inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-amber-400/40"
+                className="pressable surface-elevated inline-flex items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] transition hover:border-amber-400/40"
               >
                 <LocateFixed className="h-3.5 w-3.5 text-amber-400" />
                 Detect City
@@ -461,7 +537,7 @@ export function PulseClient({
                 type="button"
                 onClick={() => handleRefreshPulse()}
                 disabled={refreshing}
-                className="inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-60"
+                className="pressable inline-flex items-center gap-2 rounded-2xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-60"
               >
                 <RefreshCw
                   className={cn("h-3.5 w-3.5", refreshing && "animate-spin")}
@@ -544,7 +620,79 @@ export function PulseClient({
         </div>
       </section>
 
+      {/* 4-Tile Daily Glance Cockpit Strip */}
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <a
+          href="#tracker"
+          className="surface-card pressable flex flex-col justify-between rounded-2xl p-3.5 transition hover:border-amber-400/45"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            Today Spend · Safe/Day
+          </span>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-lg font-extrabold text-amber-400">
+              ₹{todaySpend.toLocaleString("en-IN")}
+            </span>
+            <span className="text-[11px] font-semibold text-emerald-400">
+              / ₹{safeDailyBudget.toLocaleString("en-IN")}
+            </span>
+          </div>
+        </a>
+
+        <a
+          href="#tracker"
+          className="surface-card pressable flex flex-col justify-between rounded-2xl p-3.5 transition hover:border-emerald-400/45"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            Weight · Goal {targetWeightKg} kg
+          </span>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-lg font-extrabold text-emerald-400">
+              {latestWeightVal ? `${latestWeightVal} kg` : "Log today"}
+            </span>
+            <span className="text-[11px] text-[var(--text-muted)]">
+              {initialHealth[0]?.steps ? `${initialHealth[0].steps} steps` : "Fitness"}
+            </span>
+          </div>
+        </a>
+
+        <Link
+          href="/quick"
+          className="surface-card pressable flex flex-col justify-between rounded-2xl p-3.5 transition hover:border-sky-400/45"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            Habits Checked Today
+          </span>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="text-lg font-extrabold text-sky-400">
+              {doneHabitsToday}/{habits.length}
+            </span>
+            <span className="text-[11px] font-semibold text-[var(--text-secondary)]">
+              Quick Log →
+            </span>
+          </div>
+        </Link>
+
+        <Link
+          href="/watchlist"
+          className="surface-card pressable flex flex-col justify-between rounded-2xl p-3.5 transition hover:border-amber-400/45"
+        >
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+            {upcomingEvent ? "Next Event" : "Tracked Interests"}
+          </span>
+          <div className="mt-1.5 flex items-baseline justify-between gap-2">
+            <span className="truncate text-sm font-extrabold text-[var(--text-primary)]">
+              {upcomingEvent ? upcomingEvent.title : `${counts.vaults} Vaults`}
+            </span>
+            <span className="shrink-0 text-[11px] font-semibold text-amber-400">
+              {upcomingEvent ? upcomingEvent.targetDate : `${counts.posts} Notes`}
+            </span>
+          </div>
+        </Link>
+      </section>
+
       {/* Quick Watchlist HD Avatar Strip */}
+      {!focusOnly && (
       <section className="flex w-full max-w-full gap-3 overflow-x-auto pb-1">
         {vaultStrip.map((v) => {
           const isEmblem = v.imageUrl && v.coverUrl && v.imageUrl !== v.coverUrl;
@@ -571,8 +719,10 @@ export function PulseClient({
           );
         })}
       </section>
+      )}
 
       {/* Matchday & Sports Radar */}
+      {!focusOnly && (
       <section className="grid gap-3 md:grid-cols-3">
         {[
           {
@@ -644,6 +794,7 @@ export function PulseClient({
           );
         })}
       </section>
+      )}
 
       {aiWarning && (
         <div className="flex items-start gap-2.5 rounded-2xl border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-300">
@@ -943,10 +1094,11 @@ export function PulseClient({
                 viewMode === "gallery" ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2"
               )}
             >
-              {remainingStories.slice(0, 12).map((item, idx) => {
+              {remainingStories.slice(0, focusOnly ? 4 : 12).map((item, idx) => {
                 const meta = CATEGORY_META[item.category] ?? CATEGORY_META.custom;
                 const bgImg = resolveNewsMedia(item, idx + 1);
                 const isLocalPortrait = bgImg.startsWith("/images/");
+                const isRead = !!readIds[item.id];
 
                 return (
                   <a
@@ -954,7 +1106,11 @@ export function PulseClient({
                     href={item.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="surface-card card-interactive group flex flex-col overflow-hidden rounded-3xl"
+                    onClick={() => markNewsRead(item.id)}
+                    className={cn(
+                      "surface-card card-interactive pressable group flex flex-col overflow-hidden rounded-3xl",
+                      isRead && "opacity-75"
+                    )}
                   >
                     <div className="relative aspect-video overflow-hidden bg-black/50">
                       <img

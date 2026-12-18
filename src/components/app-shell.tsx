@@ -63,6 +63,13 @@ const SIDE_HUBS = [
 
 const THEMES = ["obsidian", "nothing", "saffron", "daylight"] as const;
 type ThemeMode = (typeof THEMES)[number];
+const ACCENTS = [
+  { id: "amber", label: "Amber", swatch: "bg-amber-400" },
+  { id: "emerald", label: "Emerald", swatch: "bg-emerald-400" },
+  { id: "sky", label: "Sky", swatch: "bg-sky-400" },
+  { id: "rose", label: "Rose", swatch: "bg-rose-400" },
+] as const;
+type AccentMode = (typeof ACCENTS)[number]["id"];
 
 interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
@@ -94,6 +101,8 @@ export function AppShell({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSideOpen, setDesktopSideOpen] = useState(false);
   const [simpleMode, setSimpleMode] = useState(false);
+  const [accent, setAccent] = useState<AccentMode>("amber");
+  const [autoAdapt, setAutoAdapt] = useState(false);
   const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
   const [installEvent, setInstallEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
@@ -110,13 +119,19 @@ export function AppShell({
     }
 
     const timerId = window.setTimeout(() => {
-      const autoAdapt = window.localStorage.getItem("universe-auto-theme") === "1";
-      if (autoAdapt) {
-        const adaptiveCycle: ThemeMode[] = ["obsidian", "nothing", "saffron"];
-        const daySeed = new Date().getDate() + (new Date().getHours() >= 18 ? 1 : 0);
-        const picked = adaptiveCycle[daySeed % adaptiveCycle.length];
+      const autoOn = window.localStorage.getItem("universe-auto-theme") === "1";
+      setAutoAdapt(autoOn);
+      if (autoOn) {
+        const hour = new Date().getHours();
+        const picked: ThemeMode =
+          hour >= 7 && hour < 17 ? "daylight" : hour < 21 ? "nothing" : "obsidian";
         setTheme(picked);
         document.documentElement.setAttribute("data-theme", picked);
+      }
+      const savedAccent = window.localStorage.getItem("universe-accent") as AccentMode | null;
+      if (savedAccent && ACCENTS.some((a) => a.id === savedAccent)) {
+        setAccent(savedAccent);
+        document.documentElement.setAttribute("data-accent", savedAccent);
       }
       const savedDensity = window.localStorage.getItem("universe-simple-ui");
       if (savedDensity === "1") {
@@ -170,6 +185,29 @@ export function AppShell({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  function selectAccent(next: AccentMode) {
+    setAccent(next);
+    document.documentElement.setAttribute("data-accent", next);
+    window.localStorage.setItem("universe-accent", next);
+    toast.success(`Accent glow set to ${next}`);
+  }
+
+  function toggleAutoTheme() {
+    setAutoAdapt((prev) => {
+      const next = !prev;
+      window.localStorage.setItem("universe-auto-theme", next ? "1" : "0");
+      if (next) {
+        const hour = new Date().getHours();
+        const picked: ThemeMode =
+          hour >= 7 && hour < 17 ? "daylight" : hour < 21 ? "nothing" : "obsidian";
+        setTheme(picked);
+        document.documentElement.setAttribute("data-theme", picked);
+      }
+      toast.success(next ? "Auto Time Theme ON (Daylight → Nothing → Obsidian)" : "Manual theme locked");
+      return next;
+    });
+  }
 
   async function cycleTheme() {
     const idx = THEMES.indexOf(theme);
@@ -292,7 +330,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setCaptureOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-amber-300"
+              className="pressable inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-amber-300"
               title="Quick Capture Note"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -441,7 +479,40 @@ export function AppShell({
               </Link>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-4">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-3">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                  Accent
+                </span>
+                {ACCENTS.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={`${item.label} accent`}
+                    onClick={() => selectAccent(item.id)}
+                    className={cn(
+                      "pressable h-5 w-5 rounded-full transition",
+                      item.swatch,
+                      accent === item.id ? "ring-2 ring-white ring-offset-2 ring-offset-[var(--bg-card)]" : "opacity-60"
+                    )}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={toggleAutoTheme}
+                className={cn(
+                  "pressable rounded-xl border px-2.5 py-1 text-[10px] font-semibold",
+                  autoAdapt
+                    ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                    : "border-[var(--border-hairline)] text-[var(--text-muted)]"
+                )}
+              >
+                {autoAdapt ? "Auto Day/Night: ON" : "Auto Day/Night"}
+              </button>
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={toggleSimpleMode}
@@ -543,7 +614,39 @@ export function AppShell({
               </div>
             </div>
 
-            <div className="mt-6 space-y-2 border-t border-[var(--border-hairline)] pt-4">
+            <div className="mt-6 space-y-3 border-t border-[var(--border-hairline)] pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Accent
+                  </span>
+                  {ACCENTS.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-label={`${item.label} accent`}
+                      onClick={() => selectAccent(item.id)}
+                      className={cn(
+                        "pressable h-4 w-4 rounded-full transition",
+                        item.swatch,
+                        accent === item.id ? "ring-2 ring-white ring-offset-2 ring-offset-[var(--bg-card)]" : "opacity-60"
+                      )}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={toggleAutoTheme}
+                  className={cn(
+                    "pressable rounded-lg border px-2 py-1 text-[10px] font-semibold",
+                    autoAdapt
+                      ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-300"
+                      : "border-[var(--border-hairline)] text-[var(--text-muted)]"
+                  )}
+                >
+                  {autoAdapt ? "Auto Theme" : "Manual"}
+                </button>
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"

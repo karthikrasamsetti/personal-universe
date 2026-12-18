@@ -298,40 +298,92 @@ export function DailyTrackerWidget({
       </div>
 
       {tab === "voice" && (
-        <form onSubmit={handleVoiceSmartSave} className="space-y-3">
-          <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-            Speak or type your day in one sentence—smart parser splits{" "}
-            <strong className="text-emerald-400">Weight</strong>,{" "}
-            <strong className="text-amber-400">Spend (₹)</strong>, and{" "}
-            <strong className="text-sky-400">Learnings</strong> automatically.
-          </p>
-          <textarea
-            rows={3}
-            value={transcript}
-            onChange={(e) => setTranscript(e.target.value)}
-            placeholder='Example: "Weight 74.2 kg, walked 8500 steps, spent 180 on coffee, learned Playwright API mocking"'
-            className="surface-elevated w-full rounded-2xl p-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
-          />
-          <div className="flex items-center justify-between gap-2">
-            <VoiceMicButton
-              onTranscript={(text) =>
-                setTranscript((prev) => (prev ? `${prev} ${text}` : text))
-              }
-            />
-            <button
-              type="submit"
-              disabled={splitting || !transcript.trim()}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-50"
-            >
-              {splitting ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <CheckCircle2 className="h-3.5 w-3.5" />
-              )}
-              Smart Split &amp; Save
-            </button>
+        <div className="space-y-3">
+          <div className="surface-elevated flex flex-wrap items-center justify-between gap-2 rounded-2xl px-3 py-2 text-[11px]">
+            <span>
+              Today: <strong className="text-amber-400">₹{todaySpent.toLocaleString("en-IN")}</strong>{" "}
+              <span className="text-[var(--text-muted)]">· Safe ₹{safeDailyLimit.toLocaleString("en-IN")}/day</span>
+            </span>
+            <span className="font-semibold text-emerald-400">
+              {latestWeight !== null ? `${latestWeight} kg` : "Log weight"}
+            </span>
           </div>
-        </form>
+
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { amount: 40, title: "Tea / Snack", category: "food" },
+              { amount: 120, title: "Meal / Tiffin", category: "food" },
+              { amount: 250, title: "Auto / Metro", category: "travel" },
+            ].map((preset) => (
+              <button
+                key={preset.title}
+                type="button"
+                disabled={savingExpense}
+                onClick={async () => {
+                  setSavingExpense(true);
+                  try {
+                    const res = await fetch("/api/tracker", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        type: "expense",
+                        title: preset.title,
+                        amount: preset.amount,
+                        category: preset.category,
+                        entryType: "expense",
+                      }),
+                    });
+                    const data = await res.json();
+                    if (data.expense) {
+                      setExpenses((prev) => [data.expense, ...prev]);
+                      toast.success(`Logged ₹${preset.amount} · ${preset.title}`);
+                    }
+                  } finally {
+                    setSavingExpense(false);
+                  }
+                }}
+                className="pressable rounded-xl border border-amber-400/25 bg-amber-500/10 px-2.5 py-1 text-[10px] font-bold text-amber-300 hover:bg-amber-500/20 disabled:opacity-50"
+              >
+                +₹{preset.amount} {preset.title}
+              </button>
+            ))}
+          </div>
+
+          <form onSubmit={handleVoiceSmartSave} className="space-y-3">
+            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              Speak or type your day in one sentence—smart parser splits{" "}
+              <strong className="text-emerald-400">Weight</strong>,{" "}
+              <strong className="text-amber-400">Spend (₹)</strong>, and{" "}
+              <strong className="text-sky-400">Learnings</strong> automatically.
+            </p>
+            <textarea
+              rows={3}
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              placeholder='Example: "Weight 74.2 kg, walked 8500 steps, spent 180 on coffee, learned Playwright API mocking"'
+              className="surface-elevated w-full rounded-2xl p-3 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+            />
+            <div className="flex items-center justify-between gap-2">
+              <VoiceMicButton
+                onTranscript={(text) =>
+                  setTranscript((prev) => (prev ? `${prev} ${text}` : text))
+                }
+              />
+              <button
+                type="submit"
+                disabled={splitting || !transcript.trim()}
+                className="pressable inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-400 py-2.5 text-xs font-bold text-zinc-950 disabled:opacity-50"
+              >
+                {splitting ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                )}
+                Smart Split &amp; Save
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
       {tab === "health" && (
@@ -505,15 +557,53 @@ export function DailyTrackerWidget({
                 })}
               </div>
               {categoryTotals.length > 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {categoryTotals.map(([cat, total]) => (
-                    <span
-                      key={cat}
-                      className="rounded-full bg-black/25 px-2 py-0.5 text-[10px] text-[var(--text-secondary)]"
-                    >
-                      {cat}: ₹{total.toLocaleString("en-IN")}
-                    </span>
-                  ))}
+                <div className="mt-2.5 space-y-1.5">
+                  <div className="flex h-2 overflow-hidden rounded-full bg-black/30">
+                    {categoryTotals.map(([cat, total], idx) => {
+                      const barColors = [
+                        "bg-amber-400",
+                        "bg-emerald-400",
+                        "bg-sky-400",
+                        "bg-rose-400",
+                      ];
+                      const share = Math.max(
+                        6,
+                        Math.round((total / Math.max(1, monthlySpent)) * 100)
+                      );
+                      return (
+                        <div
+                          key={cat}
+                          title={`${cat}: ₹${total.toLocaleString("en-IN")}`}
+                          className={barColors[idx % barColors.length]}
+                          style={{ width: `${share}%` }}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {categoryTotals.map(([cat, total], idx) => {
+                      const dotColors = [
+                        "bg-amber-400",
+                        "bg-emerald-400",
+                        "bg-sky-400",
+                        "bg-rose-400",
+                      ];
+                      return (
+                        <span
+                          key={cat}
+                          className="inline-flex items-center gap-1 rounded-full bg-black/25 px-2 py-0.5 text-[10px] text-[var(--text-secondary)]"
+                        >
+                          <span
+                            className={cn(
+                              "h-1.5 w-1.5 rounded-full",
+                              dotColors[idx % dotColors.length]
+                            )}
+                          />
+                          {cat}: ₹{total.toLocaleString("en-IN")}
+                        </span>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </div>
