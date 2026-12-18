@@ -1239,11 +1239,11 @@ export function VaultDetailClient({
       {/* Search Internet HD Photos Modal */}
       {webSearchOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
           onClick={() => setWebSearchOpen(false)}
         >
           <div
-            className="surface-card max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl p-6 shadow-2xl"
+            className="surface-card max-h-[88dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

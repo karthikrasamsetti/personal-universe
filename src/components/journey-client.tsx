@@ -14,11 +14,26 @@ import {
   Rocket,
   CalendarRange,
   BookmarkPlus,
+  Briefcase,
+  FolderGit2,
+  Globe,
+  Code2,
+  Star,
+  ExternalLink,
+  Pencil,
+  Layers,
+  Copy,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { ImageUploader } from "@/components/image-uploader";
 import { MarkdownView } from "@/components/markdown-view";
+import type {
+  PortfolioAppItem,
+  PortfolioProfile,
+} from "@/db/schema";
+import type { GithubShowcaseData } from "@/lib/portfolio";
 
 type WeeklyReviewData = {
   headline: string;
@@ -51,10 +66,26 @@ export type JourneyEntry = {
 
 export function JourneyClient({
   initialEntries,
+  initialPortfolio,
+  initialGithub = null,
+  displayName = "Karthik",
 }: {
   initialEntries: JourneyEntry[];
+  initialPortfolio: PortfolioProfile;
+  initialGithub?: GithubShowcaseData | null;
+  displayName?: string;
 }) {
+  const [sectionTab, setSectionTab] = useState<"portfolio" | "timeline">(
+    "portfolio"
+  );
   const [entries, setEntries] = useState<JourneyEntry[]>(initialEntries);
+  const [portfolio, setPortfolio] =
+    useState<PortfolioProfile>(initialPortfolio);
+  const [github, setGithub] = useState<GithubShowcaseData | null>(
+    initialGithub
+  );
+
+  // Journey filters & Weekly Review
   const [chapterFilter, setChapterFilter] = useState<"all" | "latest" | "past">(
     "all"
   );
@@ -66,6 +97,7 @@ export function JourneyClient({
     null
   );
 
+  // Add Milestone Form
   const [title, setTitle] = useState("");
   const [chapter, setChapter] = useState<"latest" | "past">("latest");
   const [category, setCategory] = useState("tech");
@@ -76,7 +108,30 @@ export function JourneyClient({
   const [tagsText, setTagsText] = useState("");
   const [imageUrl, setImageUrl] = useState("");
 
-  async function handleCreate(e: React.FormEvent) {
+  // Portfolio Edit Modal
+  const [editPortfolioOpen, setEditPortfolioOpen] = useState(false);
+  const [savingPortfolio, setSavingPortfolio] = useState(false);
+  const [syncingGithub, setSyncingGithub] = useState(false);
+  const [pfHeadline, setPfHeadline] = useState(initialPortfolio.headline);
+  const [pfBio, setPfBio] = useState(initialPortfolio.bio);
+  const [pfLocation, setPfLocation] = useState(initialPortfolio.location);
+  const [pfGithub, setPfGithub] = useState(initialPortfolio.githubUsername);
+  const [pfLinkedin, setPfLinkedin] = useState(initialPortfolio.linkedinUrl);
+  const [pfSkills, setPfSkills] = useState(initialPortfolio.skills.join(", "));
+  const [pfPublic, setPfPublic] = useState(initialPortfolio.isPublicPortfolio);
+
+  // Add App Modal
+  const [addAppOpen, setAddAppOpen] = useState(false);
+  const [appName, setAppName] = useState("");
+  const [appDesc, setAppDesc] = useState("");
+  const [appUrl, setAppUrl] = useState("");
+  const [appGithubUrl, setAppGithubUrl] = useState("");
+  const [appPlatform, setAppPlatform] = useState("Next.js / Mobile App");
+  const [appStack, setAppStack] = useState("TypeScript, Next.js");
+  const [appStatus, setAppStatus] = useState("Live");
+  const [savingApp, setSavingApp] = useState(false);
+
+  async function handleCreateMilestone(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     try {
@@ -114,6 +169,7 @@ export function JourneyClient({
         setHighlightsText("");
         setTagsText("");
         setImageUrl("");
+        toast.success("Journey milestone added!");
       }
     } finally {
       setSaving(false);
@@ -126,6 +182,113 @@ export function JourneyClient({
       method: "DELETE",
     });
     setEntries(entries.filter((e) => e.id !== id));
+  }
+
+  async function handleSavePortfolio(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingPortfolio(true);
+    try {
+      const skills = pfSkills
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      const res = await fetch("/api/portfolio", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          headline: pfHeadline.trim(),
+          bio: pfBio.trim(),
+          location: pfLocation.trim(),
+          githubUsername: pfGithub.trim().replace(/^@/, ""),
+          linkedinUrl: pfLinkedin.trim(),
+          skills,
+          isPublicPortfolio: pfPublic,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.portfolio) {
+        setPortfolio(data.portfolio);
+        if (data.github !== undefined) setGithub(data.github);
+        setEditPortfolioOpen(false);
+        toast.success("Portfolio & social links updated!");
+      } else {
+        toast.error(data.error ?? "Failed to update portfolio");
+      }
+    } finally {
+      setSavingPortfolio(false);
+    }
+  }
+
+  async function handleRefreshGithub() {
+    setSyncingGithub(true);
+    try {
+      const res = await fetch("/api/portfolio");
+      const data = await res.json();
+      if (res.ok && data.github) {
+        setGithub(data.github);
+        toast.success(
+          `Synced ${data.github.repos.length} repositories from @${data.github.username}`
+        );
+      } else {
+        toast.info("Could not fetch GitHub right now.");
+      }
+    } finally {
+      setSyncingGithub(false);
+    }
+  }
+
+  async function handleAddApp(e: React.FormEvent) {
+    e.preventDefault();
+    if (!appName.trim()) return;
+    setSavingApp(true);
+    try {
+      const nextApp: PortfolioAppItem = {
+        id: `app-${Date.now().toString(36)}`,
+        name: appName.trim(),
+        description: appDesc.trim(),
+        url: appUrl.trim(),
+        githubUrl: appGithubUrl.trim(),
+        platform: appPlatform.trim() || "App / Web",
+        stack: appStack
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean),
+        status: appStatus.trim() || "Live",
+      };
+      const nextApps = [nextApp, ...portfolio.apps];
+      const res = await fetch("/api/portfolio", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apps: nextApps }),
+      });
+      const data = await res.json();
+      if (res.ok && data.portfolio) {
+        setPortfolio(data.portfolio);
+        setAddAppOpen(false);
+        setAppName("");
+        setAppDesc("");
+        setAppUrl("");
+        setAppGithubUrl("");
+        toast.success("App added to your Portfolio Showcase!");
+      }
+    } finally {
+      setSavingApp(false);
+    }
+  }
+
+  async function handleDeleteApp(appId: string) {
+    const nextApps = portfolio.apps.filter((a) => a.id !== appId);
+    const res = await fetch("/api/portfolio", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ apps: nextApps }),
+    });
+    const data = await res.json();
+    if (res.ok && data.portfolio) {
+      setPortfolio(data.portfolio);
+      toast.success("App removed.");
+    }
   }
 
   async function handleGenerateWeeklyReview(saveAsPost = false) {
@@ -166,44 +329,44 @@ export function JourneyClient({
       : entries.filter((e) => e.chapter === chapterFilter);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       {/* Header Banner */}
-      <div className="surface-card flex flex-col justify-between gap-4 rounded-3xl p-6 sm:flex-row sm:items-center">
-        <div>
+      <div className="surface-card flex flex-col justify-between gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:p-6">
+        <div className="min-w-0">
           <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
-            Personal Chronicle
+            Identity · Apps · Chronicle
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-3xl">
-            My{" "}
+            Portfolio &amp;{" "}
             <span className="font-editorial text-[1.12em] font-normal italic text-amber-400">
               Journey
             </span>
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            Everything you&apos;ve built, learned, and lived—connecting your{" "}
-            <span className="font-semibold text-[var(--text-primary)]">Past Journey</span> ({pastCount}) with
-            your <span className="font-semibold text-emerald-400">Latest Journey</span> ({latestCount}).
+          <p className="mt-1 text-xs text-[var(--text-secondary)] sm:text-sm">
+            {displayName}&apos;s engineering profile, GitHub &amp; LinkedIn showcase,
+            other apps, plus {entries.length} Past &amp; Latest milestones.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/portfolio"
+            target="_blank"
+            className="surface-elevated inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-sky-400"
+          >
+            <ExternalLink className="h-3.5 w-3.5" /> Public Portfolio
+          </Link>
           <button
             type="button"
-            onClick={() => handleGenerateWeeklyReview(false)}
-            disabled={generatingReview}
-            className="surface-elevated inline-flex shrink-0 items-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold text-emerald-400 transition hover:border-emerald-400/40 disabled:opacity-60"
+            onClick={() => setAddAppOpen(true)}
+            className="surface-elevated inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
           >
-            {generatingReview ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <CalendarRange className="h-4 w-4" />
-            )}
-            Weekly Review
+            <Layers className="h-3.5 w-3.5 text-amber-400" /> Add App
           </button>
           <button
             type="button"
             onClick={() => setModalOpen(true)}
-            className="inline-flex shrink-0 items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-xs font-bold text-zinc-950 transition hover:bg-amber-300"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-2xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-zinc-950 transition hover:bg-amber-300"
           >
             <Plus className="h-4 w-4" />
             Add Milestone
@@ -211,388 +374,828 @@ export function JourneyClient({
         </div>
       </div>
 
-      {weeklyReview && (
-        <div className="surface-card rounded-3xl border border-emerald-500/25 p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">
-                  <Sparkles className="h-3 w-3" />
-                  {weeklyReview.mode === "ai-synthesized"
-                    ? "AI Weekly Reflection"
-                    : "7-Day Synthesis"}
-                </span>
-                <span className="text-[11px] text-[var(--text-muted)]">
-                  {weeklyReview.stats.window}
-                </span>
-              </div>
-              <h2 className="mt-2 text-lg font-extrabold text-[var(--text-primary)]">
-                {weeklyReview.headline}
-              </h2>
-            </div>
+      {/* Clean Top View Switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setSectionTab("portfolio")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition",
+              sectionTab === "portfolio"
+                ? "border-amber-400 bg-amber-400 text-zinc-950"
+                : "surface-elevated text-[var(--text-secondary)]"
+            )}
+          >
+            <Briefcase className="h-3.5 w-3.5" />
+            Portfolio, GitHub &amp; Apps ({portfolio.apps.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setSectionTab("timeline")}
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition",
+              sectionTab === "timeline"
+                ? "border-amber-400 bg-amber-400 text-zinc-950"
+                : "surface-elevated text-[var(--text-secondary)]"
+            )}
+          >
+            <Route className="h-3.5 w-3.5" />
+            Journey Timeline ({entries.length})
+          </button>
+        </div>
 
-            <div className="flex items-center gap-2">
-              {weeklyReview.savedPostId ? (
-                <Link
-                  href="/studio"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-400"
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                  Saved in Studio
-                </Link>
-              ) : (
+        {sectionTab === "timeline" && (
+          <button
+            type="button"
+            onClick={() => handleGenerateWeeklyReview(false)}
+            disabled={generatingReview}
+            className="surface-elevated inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold text-emerald-400 disabled:opacity-60"
+          >
+            {generatingReview ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <CalendarRange className="h-3.5 w-3.5" />
+            )}
+            AI Weekly Review
+          </button>
+        )}
+      </div>
+
+      {/* SECTION 1: FULL PORTFOLIO, GITHUB, LINKEDIN & OTHER APPS */}
+      {sectionTab === "portfolio" && (
+        <div className="space-y-6">
+          {/* Owner Portfolio Bio + Links Card */}
+          <section className="surface-card rounded-3xl p-5 sm:p-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex min-w-0 flex-1 items-start gap-4">
+                {github?.avatarUrl ? (
+                  <img
+                    src={github.avatarUrl}
+                    alt={displayName}
+                    className="h-16 w-16 shrink-0 rounded-2xl border border-amber-400/30 object-cover"
+                  />
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-amber-400/15 text-xl font-extrabold text-amber-400">
+                    {displayName.slice(0, 1).toUpperCase()}
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-lg font-extrabold text-[var(--text-primary)]">
+                      {displayName}
+                    </h2>
+                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                      {portfolio.isPublicPortfolio ? "Public /portfolio ON" : "Private"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-semibold text-amber-400">
+                    {portfolio.headline}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {portfolio.bio}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
-                  onClick={() => handleGenerateWeeklyReview(true)}
-                  disabled={savingReviewPost}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-zinc-950 transition hover:bg-amber-300 disabled:opacity-60"
+                  onClick={() => setEditPortfolioOpen(true)}
+                  className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-primary)]"
                 >
-                  {savingReviewPost ? (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  ) : (
-                    <BookmarkPlus className="h-3.5 w-3.5" />
-                  )}
-                  Save to Studio
+                  <Pencil className="h-3.5 w-3.5 text-amber-400" /> Edit Profile
                 </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const url = `${window.location.origin}/portfolio`;
+                    await navigator.clipboard?.writeText(url).catch(() => {});
+                    toast.success("Public portfolio URL copied!");
+                  }}
+                  className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-emerald-400"
+                >
+                  <Copy className="h-3.5 w-3.5" /> Share Link
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {portfolio.githubUsername && (
+                <a
+                  href={`https://github.com/${portfolio.githubUsername}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)] hover:border-amber-400/50"
+                >
+                  <FolderGit2 className="h-3.5 w-3.5 text-amber-400" />
+                  github.com/{portfolio.githubUsername}
+                  <ExternalLink className="h-3 w-3 text-[var(--text-muted)]" />
+                </a>
               )}
+              {portfolio.linkedinUrl && (
+                <a
+                  href={portfolio.linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-sky-400 hover:border-sky-400/50"
+                >
+                  <Briefcase className="h-3.5 w-3.5" />
+                  LinkedIn Profile
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+
+            <div className="mt-4 flex flex-wrap gap-1.5">
+              {portfolio.skills.map((skill) => (
+                <span
+                  key={skill}
+                  className="surface-elevated rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]"
+                >
+                  {skill}
+                </span>
+              ))}
+            </div>
+          </section>
+
+          {/* Other Apps & Product Development */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Layers className="h-4 w-4 text-amber-400" />
+                <h2 className="text-base font-extrabold text-[var(--text-primary)]">
+                  My Apps &amp; Product Development
+                </h2>
+              </div>
               <button
                 type="button"
-                onClick={() => setWeeklyReview(null)}
-                aria-label="Close weekly review"
-                className="surface-elevated rounded-xl p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                onClick={() => setAddAppOpen(true)}
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-3 py-1.5 text-xs font-bold text-amber-400"
               >
-                <X className="h-4 w-4" />
+                <Plus className="h-3.5 w-3.5" /> Add App
               </button>
             </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              {portfolio.apps.map((app) => (
+                <div
+                  key={app.id}
+                  className="surface-card flex min-w-0 flex-col justify-between rounded-3xl p-5"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                        {app.status}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteApp(app.id)}
+                        className="rounded-lg p-1 text-[var(--text-muted)] hover:text-rose-400"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <h3 className="mt-2 text-base font-bold text-[var(--text-primary)]">
+                      {app.name}
+                    </h3>
+                    <p className="text-[11px] font-medium text-amber-400">
+                      {app.platform}
+                    </p>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {app.description}
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-1">
+                      {app.stack.map((st) => (
+                        <span
+                          key={st}
+                          className="surface-elevated rounded-full px-2 py-0.5 text-[10px] text-[var(--text-muted)]"
+                        >
+                          {st}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    {app.url && (
+                      <a
+                        href={app.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-zinc-950"
+                      >
+                        <Globe className="h-3 w-3" /> Open App
+                      </a>
+                    )}
+                    {app.githubUrl && (
+                      <a
+                        href={app.githubUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="surface-elevated inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold text-[var(--text-primary)]"
+                      >
+                        <Code2 className="h-3 w-3" /> GitHub
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Live GitHub Repositories */}
+          <section className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FolderGit2 className="h-4 w-4 text-sky-400" />
+                <h2 className="text-base font-extrabold text-[var(--text-primary)]">
+                  GitHub Repositories
+                  {github ? ` (@${github.username})` : ""}
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={syncingGithub}
+                onClick={handleRefreshGithub}
+                className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-sky-400"
+              >
+                <RefreshCw
+                  className={cn("h-3 w-3", syncingGithub && "animate-spin")}
+                />
+                Sync GitHub
+              </button>
+            </div>
+
+            {github && github.repos.length > 0 ? (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {github.repos.map((repo) => (
+                  <a
+                    key={repo.id}
+                    href={repo.htmlUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="surface-card card-interactive flex min-w-0 flex-col justify-between rounded-2xl p-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-sm font-bold text-[var(--text-primary)]">
+                          {repo.name}
+                        </p>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-amber-400">
+                          <Star className="h-3 w-3" /> {repo.stars}
+                        </span>
+                      </div>
+                      <p className="mt-1 line-clamp-2 text-xs text-[var(--text-secondary)]">
+                        {repo.description || "Engineering repository"}
+                      </p>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                      <span>{repo.language}</span>
+                      <span className="text-sky-400">View Repo →</span>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <div className="surface-card rounded-2xl p-5 text-xs text-[var(--text-secondary)]">
+                Set your GitHub username in <strong>Edit Profile</strong> to sync live repositories.
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* SECTION 2: MY JOURNEY TIMELINE + WEEKLY REVIEW */}
+      {sectionTab === "timeline" && (
+        <div className="space-y-6">
+          {weeklyReview && (
+            <div className="surface-card rounded-3xl border border-emerald-500/25 p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-400">
+                      <Sparkles className="h-3 w-3" />
+                      {weeklyReview.mode === "ai-synthesized"
+                        ? "AI Weekly Reflection"
+                        : "7-Day Synthesis"}
+                    </span>
+                    <span className="text-[11px] text-[var(--text-muted)]">
+                      {weeklyReview.stats.window}
+                    </span>
+                  </div>
+                  <h2 className="mt-2 text-lg font-extrabold text-[var(--text-primary)]">
+                    {weeklyReview.headline}
+                  </h2>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {weeklyReview.savedPostId ? (
+                    <Link
+                      href="/studio"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-3 py-1.5 text-xs font-semibold text-emerald-400"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Saved in Studio
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleGenerateWeeklyReview(true)}
+                      disabled={savingReviewPost}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-1.5 text-xs font-bold text-zinc-950"
+                    >
+                      {savingReviewPost ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <BookmarkPlus className="h-3.5 w-3.5" />
+                      )}
+                      Save to Studio
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setWeeklyReview(null)}
+                    aria-label="Close weekly review"
+                    className="surface-elevated rounded-xl p-1.5 text-[var(--text-muted)]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="surface-elevated rounded-2xl p-3">
+                  <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                    Habits Logged
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-emerald-400">
+                    {weeklyReview.stats.habitsCompleted}
+                  </p>
+                </div>
+                <div className="surface-elevated rounded-2xl p-3">
+                  <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                    Studio Notes
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-amber-400">
+                    {weeklyReview.stats.postsCreated}
+                  </p>
+                </div>
+                <div className="surface-elevated rounded-2xl p-3">
+                  <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                    Journey Logs
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-sky-400">
+                    {weeklyReview.stats.journeysLogged}
+                  </p>
+                </div>
+                <div className="surface-elevated rounded-2xl p-3">
+                  <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                    Jobs Tracked
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-[var(--text-primary)]">
+                    {weeklyReview.stats.jobsTracked}
+                  </p>
+                </div>
+              </div>
+
+              <div className="surface-elevated mt-4 rounded-2xl p-4">
+                <MarkdownView content={weeklyReview.summaryMarkdown} />
+              </div>
+            </div>
+          )}
+
+          {/* Chapter Filter Chips */}
+          <div className="flex flex-wrap gap-2">
+            {[
+              { id: "all", label: `Full Timeline (${entries.length})`, icon: Route },
+              { id: "latest", label: `Latest (${latestCount})`, icon: Rocket },
+              { id: "past", label: `Past (${pastCount})`, icon: History },
+            ].map((t) => {
+              const Icon = t.icon;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() =>
+                    setChapterFilter(t.id as "all" | "latest" | "past")
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition",
+                    chapterFilter === t.id
+                      ? "border-amber-400 bg-amber-400 text-zinc-950"
+                      : "surface-elevated text-[var(--text-secondary)]"
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {t.label}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="surface-elevated rounded-2xl p-3">
-              <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                Habits Logged
-              </p>
-              <p className="mt-1 text-lg font-bold text-emerald-400">
-                {weeklyReview.stats.habitsCompleted}
-              </p>
-            </div>
-            <div className="surface-elevated rounded-2xl p-3">
-              <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                Studio Notes
-              </p>
-              <p className="mt-1 text-lg font-bold text-amber-400">
-                {weeklyReview.stats.postsCreated}
-              </p>
-            </div>
-            <div className="surface-elevated rounded-2xl p-3">
-              <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                Journey Logs
-              </p>
-              <p className="mt-1 text-lg font-bold text-sky-400">
-                {weeklyReview.stats.journeysLogged}
-              </p>
-            </div>
-            <div className="surface-elevated rounded-2xl p-3">
-              <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                Jobs Tracked
-              </p>
-              <p className="mt-1 text-lg font-bold text-[var(--text-primary)]">
-                {weeklyReview.stats.jobsTracked}
-              </p>
-            </div>
-          </div>
+          <div className="relative space-y-5 border-l border-[var(--border-hairline)] pl-5 sm:pl-6">
+            {filtered.map((entry) => (
+              <div
+                key={entry.id}
+                className="surface-card card-interactive relative overflow-hidden rounded-3xl"
+              >
+                <span
+                  className={cn(
+                    "absolute -left-[27px] top-7 flex h-4 w-4 items-center justify-center rounded-full border bg-[var(--bg-canvas)] sm:-left-[31px]",
+                    entry.chapter === "latest"
+                      ? "border-emerald-400"
+                      : "border-sky-400"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "h-2 w-2 rounded-full",
+                      entry.chapter === "latest" ? "bg-emerald-400" : "bg-sky-400"
+                    )}
+                  />
+                </span>
 
-          <div className="surface-elevated mt-4 rounded-2xl p-4">
-            <MarkdownView content={weeklyReview.summaryMarkdown} />
+                {entry.imageUrl && (
+                  <div className="relative h-48 w-full overflow-hidden">
+                    <img
+                      src={entry.imageUrl}
+                      alt={entry.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                )}
+
+                <div className="p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={cn(
+                          "rounded-full px-3 py-0.5 text-[11px] font-bold uppercase",
+                          entry.chapter === "latest"
+                            ? "bg-emerald-500/15 text-emerald-400"
+                            : "bg-sky-500/15 text-sky-400"
+                        )}
+                      >
+                        {entry.chapter}
+                      </span>
+                      <span className="surface-elevated rounded-full px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
+                        {entry.dateLabel}
+                      </span>
+                      <span className="text-[11px] capitalize text-[var(--text-muted)]">
+                        {entry.category}
+                      </span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(entry.id)}
+                      className="rounded-xl p-1.5 text-[var(--text-muted)] hover:text-rose-400"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <h2 className="mt-3 text-lg font-bold text-[var(--text-primary)] sm:text-xl">
+                    {entry.title}
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {entry.summary}
+                  </p>
+                  {entry.details && (
+                    <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-[var(--text-muted)]">
+                      {entry.details}
+                    </p>
+                  )}
+                  {entry.highlights.length > 0 && (
+                    <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                      {entry.highlights.map((h, i) => (
+                        <li
+                          key={i}
+                          className="surface-elevated flex items-start gap-2 rounded-2xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                        >
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                          <span>{h}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Chapter Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { id: "all", label: `Full Timeline (${entries.length})`, icon: Route },
-          { id: "latest", label: `Latest Journey (${latestCount})`, icon: Rocket },
-          { id: "past", label: `Past Journey (${pastCount})`, icon: History },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() =>
-                setChapterFilter(tab.id as "all" | "latest" | "past")
-              }
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition",
-                chapterFilter === tab.id
-                  ? "border-amber-400 bg-amber-400 text-zinc-950"
-                  : "surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              )}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Visual Timeline */}
-      <div className="relative space-y-6 border-l border-[var(--border-hairline)] pl-6">
-        {filtered.map((entry) => (
-          <div
-            key={entry.id}
-            className="surface-card card-interactive relative overflow-hidden rounded-3xl"
-          >
-            <span
-              className={cn(
-                "absolute -left-[31px] top-7 flex h-4 w-4 items-center justify-center rounded-full border bg-[#06080d]",
-                entry.chapter === "latest"
-                  ? "border-emerald-400"
-                  : "border-sky-400"
-              )}
-            >
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  entry.chapter === "latest" ? "bg-emerald-400" : "bg-sky-400"
-                )}
-              />
-            </span>
-
-            {entry.imageUrl && (
-              <div className="relative h-52 w-full overflow-hidden">
-                <img
-                  src={entry.imageUrl}
-                  alt={entry.title}
-                  className="h-full w-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#0c1018] via-transparent to-transparent" />
-              </div>
-            )}
-
-            <div className="p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className={cn(
-                      "rounded-full border px-3 py-0.5 text-[11px] font-bold uppercase",
-                      entry.chapter === "latest"
-                        ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
-                        : "border-sky-400/35 bg-sky-500/15 text-sky-300"
-                    )}
-                  >
-                    {entry.chapter} Journey
-                  </span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 text-[11px] text-slate-300">
-                    {entry.dateLabel}
-                  </span>
-                  <span className="rounded-full border border-white/10 px-2.5 py-0.5 text-[11px] capitalize text-slate-400">
-                    {entry.category}
-                  </span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => handleDelete(entry.id)}
-                  className="rounded-xl p-1.5 text-slate-500 hover:bg-white/10 hover:text-rose-300"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-
-              <h2 className="mt-3 text-xl font-bold text-[var(--text-primary)]">
-                {entry.title}
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-                {entry.summary}
-              </p>
-
-              {entry.details && (
-                <p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-[var(--text-muted)]">
-                  {entry.details}
-                </p>
-              )}
-
-              {entry.highlights.length > 0 && (
-                <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-                  {entry.highlights.map((h, i) => (
-                    <li
-                      key={i}
-                      className="surface-elevated flex items-start gap-2 rounded-2xl px-3 py-2 text-xs text-[var(--text-primary)]"
-                    >
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              {entry.tags.length > 0 && (
-                <div className="mt-4 flex flex-wrap gap-1.5">
-                  {entry.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-lg bg-white/5 px-2.5 py-0.5 text-[11px] text-slate-400"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Add Journey Modal */}
+      {/* Modal 1: Add Journey Milestone (Mobile Bottom-Sheet Safe) */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-          <div className="glass-panel max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="surface-card max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Route className="h-4 w-4 text-emerald-400" />
-                <h2 className="text-lg font-bold text-white">
+                <h2 className="text-lg font-bold text-[var(--text-primary)]">
                   Add Journey Milestone
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-xl p-1.5 text-slate-400 hover:bg-white/10"
+                className="rounded-xl p-1.5 text-[var(--text-muted)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-xs text-slate-300">Title</label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="What did you build, achieve, or experience?"
-                  className="w-full rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs text-white"
-                />
-              </div>
-
+            <form onSubmit={handleCreateMilestone} className="space-y-3">
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="What did you build, achieve, or experience?"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
               <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="mb-1 block text-xs text-slate-300">
-                    Chapter
-                  </label>
-                  <select
-                    value={chapter}
-                    onChange={(e) =>
-                      setChapter(e.target.value as "latest" | "past")
-                    }
-                    className="w-full rounded-xl border border-white/12 bg-[#121824] px-3 py-2 text-xs text-white"
-                  >
-                    <option value="latest">Latest Journey</option>
-                    <option value="past">Past Journey</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-slate-300">
-                    Category
-                  </label>
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                    className="w-full rounded-xl border border-white/12 bg-[#121824] px-3 py-2 text-xs text-white"
-                  >
-                    <option value="tech">Tech / Project</option>
-                    <option value="career">Career</option>
-                    <option value="achievement">Achievement</option>
-                    <option value="learning">Learning</option>
-                    <option value="life">Personal Life</option>
-                    <option value="travel">Travel</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block text-xs text-slate-300">
-                    Date / Era
-                  </label>
-                  <input
-                    type="text"
-                    value={dateLabel}
-                    onChange={(e) => setDateLabel(e.target.value)}
-                    placeholder="e.g. Dec 2026"
-                    className="w-full rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs text-white"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-slate-300">
-                  Summary
-                </label>
-                <textarea
-                  rows={2}
-                  required
-                  value={summary}
-                  onChange={(e) => setSummary(e.target.value)}
-                  className="w-full rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs text-white"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-slate-300">
-                  Full Story / Reflections
-                </label>
-                <textarea
-                  rows={3}
-                  value={details}
-                  onChange={(e) => setDetails(e.target.value)}
-                  className="w-full rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs text-white"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-slate-300">
-                  Highlights (one per line)
-                </label>
-                <textarea
-                  rows={2}
-                  value={highlightsText}
-                  onChange={(e) => setHighlightsText(e.target.value)}
-                  placeholder="Shipped v1&#10;Taught 5 teammates"
-                  className="w-full rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs text-white"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-slate-300">
-                  Tags (comma-separated)
-                </label>
+                <select
+                  value={chapter}
+                  onChange={(e) =>
+                    setChapter(e.target.value as "latest" | "past")
+                  }
+                  className="surface-elevated rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="latest">Latest Journey</option>
+                  <option value="past">Past Journey</option>
+                </select>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="surface-elevated rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                >
+                  <option value="tech">Tech / Project</option>
+                  <option value="career">Career</option>
+                  <option value="achievement">Achievement</option>
+                  <option value="learning">Learning</option>
+                  <option value="life">Personal Life</option>
+                  <option value="travel">Travel</option>
+                </select>
                 <input
                   type="text"
-                  value={tagsText}
-                  onChange={(e) => setTagsText(e.target.value)}
-                  placeholder="AI, Next.js, Milestone"
-                  className="w-full rounded-xl border border-white/12 bg-white/5 px-3 py-2 text-xs text-white"
+                  value={dateLabel}
+                  onChange={(e) => setDateLabel(e.target.value)}
+                  placeholder="e.g. Dec 2026"
+                  className="surface-elevated rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
                 />
               </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-slate-300">
-                  Photo / Cover
-                </label>
-                <ImageUploader value={imageUrl} onChange={setImageUrl} />
-              </div>
-
+              <textarea
+                rows={2}
+                required
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                placeholder="Summary..."
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <textarea
+                rows={2}
+                value={details}
+                onChange={(e) => setDetails(e.target.value)}
+                placeholder="Full story / notes (optional)"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <textarea
+                rows={2}
+                value={highlightsText}
+                onChange={(e) => setHighlightsText(e.target.value)}
+                placeholder="Highlights (one per line)"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <input
+                type="text"
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+                placeholder="Tags (comma-separated)"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <ImageUploader value={imageUrl} onChange={setImageUrl} />
               <button
                 type="submit"
                 disabled={saving}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-sky-400 to-emerald-400 py-3 text-xs font-bold text-slate-950"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 py-3 text-xs font-bold text-zinc-950"
               >
-                {saving ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                 Save to My Journey
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 2: Edit Portfolio & LinkedIn/GitHub Links */}
+      {editPortfolioOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          onClick={() => setEditPortfolioOpen(false)}
+        >
+          <div
+            className="surface-card max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                Edit Portfolio, LinkedIn &amp; GitHub
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditPortfolioOpen(false)}
+                className="rounded-xl p-1.5 text-[var(--text-muted)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSavePortfolio} className="space-y-3">
+              <div>
+                <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                  Headline
+                </label>
+                <input
+                  type="text"
+                  value={pfHeadline}
+                  onChange={(e) => setPfHeadline(e.target.value)}
+                  className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                  About / Bio
+                </label>
+                <textarea
+                  rows={3}
+                  value={pfBio}
+                  onChange={(e) => setPfBio(e.target.value)}
+                  className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                    GitHub Username
+                  </label>
+                  <input
+                    type="text"
+                    value={pfGithub}
+                    onChange={(e) => setPfGithub(e.target.value)}
+                    placeholder="karthikrasamsetti"
+                    className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                    Location
+                  </label>
+                  <input
+                    type="text"
+                    value={pfLocation}
+                    onChange={(e) => setPfLocation(e.target.value)}
+                    className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                  LinkedIn URL
+                </label>
+                <input
+                  type="url"
+                  value={pfLinkedin}
+                  onChange={(e) => setPfLinkedin(e.target.value)}
+                  placeholder="https://www.linkedin.com/in/..."
+                  className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-[var(--text-secondary)]">
+                  Skills (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={pfSkills}
+                  onChange={(e) => setPfSkills(e.target.value)}
+                  className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+              <label className="surface-elevated flex cursor-pointer items-center justify-between rounded-xl px-3.5 py-2.5 text-xs">
+                <span className="text-[var(--text-primary)]">
+                  Public Portfolio Page (/portfolio)
+                </span>
+                <input
+                  type="checkbox"
+                  checked={pfPublic}
+                  onChange={(e) => setPfPublic(e.target.checked)}
+                  className="h-4 w-4 accent-amber-400"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={savingPortfolio}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 py-3 text-xs font-bold text-zinc-950"
+              >
+                {savingPortfolio && <Loader2 className="h-4 w-4 animate-spin" />}
+                Save Portfolio
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal 3: Add Other App / Project */}
+      {addAppOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          onClick={() => setAddAppOpen(false)}
+        >
+          <div
+            className="surface-card max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-bold text-[var(--text-primary)]">
+                Add App / Development Project
+              </h2>
+              <button
+                type="button"
+                onClick={() => setAddAppOpen(false)}
+                className="rounded-xl p-1.5 text-[var(--text-muted)]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddApp} className="space-y-3">
+              <input
+                type="text"
+                required
+                value={appName}
+                onChange={(e) => setAppName(e.target.value)}
+                placeholder="App Name (e.g. Android Habit Helper / QA Runner)"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <textarea
+                rows={3}
+                required
+                value={appDesc}
+                onChange={(e) => setAppDesc(e.target.value)}
+                placeholder="What does this app do and what problem does it solve?"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={appPlatform}
+                  onChange={(e) => setAppPlatform(e.target.value)}
+                  placeholder="Platform (Android / Web / CLI)"
+                  className="surface-elevated rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+                <input
+                  type="text"
+                  value={appStatus}
+                  onChange={(e) => setAppStatus(e.target.value)}
+                  placeholder="Status (Live / Beta / Open Source)"
+                  className="surface-elevated rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+                />
+              </div>
+              <input
+                type="url"
+                value={appUrl}
+                onChange={(e) => setAppUrl(e.target.value)}
+                placeholder="Live App URL (https://...)"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <input
+                type="url"
+                value={appGithubUrl}
+                onChange={(e) => setAppGithubUrl(e.target.value)}
+                placeholder="GitHub Repo URL (https://github.com/...)"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <input
+                type="text"
+                value={appStack}
+                onChange={(e) => setAppStack(e.target.value)}
+                placeholder="Tech Stack (comma-separated)"
+                className="surface-elevated w-full rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
+              />
+              <button
+                type="submit"
+                disabled={savingApp}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-400 py-3 text-xs font-bold text-zinc-950"
+              >
+                {savingApp && <Loader2 className="h-4 w-4 animate-spin" />}
+                Add to Portfolio
               </button>
             </form>
           </div>

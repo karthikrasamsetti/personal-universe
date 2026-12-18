@@ -25,7 +25,7 @@ test.describe("Mobile Viewport & Public Share / Push Contracts (412x915)", () =>
       const pageErrors: string[] = [];
       page.on("pageerror", (err) => pageErrors.push(err.message));
 
-      for (const route of ["/", "/sign-in"]) {
+      for (const route of ["/", "/sign-in", "/portfolio"]) {
         await page.goto(`${baseURL}${route}`, { waitUntil: "networkidle" });
         const metrics = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,

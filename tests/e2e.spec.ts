@@ -38,6 +38,8 @@ test.describe("Personal Universe Security & Core Contract", () => {
       "/api/jobs",
       "/api/posts",
       "/api/preferences",
+      "/api/portfolio",
+      "/api/resources",
       "/api/export",
       "/api/tracker",
     ]) {

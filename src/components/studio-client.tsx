@@ -688,11 +688,11 @@ export function StudioClient({
       {/* Flashcards Spaced-Repetition Modal */}
       {flashcardsOpen && studyCards.length > 0 && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
           onClick={() => setFlashcardsOpen(false)}
         >
           <div
-            className="surface-card w-full max-w-xl rounded-3xl p-6 shadow-2xl"
+            className="surface-card max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
@@ -817,11 +817,11 @@ export function StudioClient({
       {/* Interactive Teaching Rehearsal / Quiz Modal */}
       {quizPost && quizPost.teachingOutline?.sections && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
           onClick={() => setQuizPost(null)}
         >
           <div
-            className="surface-card w-full max-w-xl rounded-3xl p-6 shadow-2xl"
+            className="surface-card max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl sm:p-6"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">

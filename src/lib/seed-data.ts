@@ -738,6 +738,136 @@ export const INITIAL_VAULTS: SeedVault[] = [
       },
     ],
   },
+  {
+    id: "vault-tollywood-radar",
+    slug: "tollywood-and-telugu-cinema",
+    name: "Tollywood & Pan-India Cinema",
+    category: "tollywood",
+    entityType: "topic",
+    tagline: "Pawan Kalyan OG, Rajamouli Spectacles & Telugu Box Office Order",
+    summary:
+      "Dedicated tracker for Telugu Cinema blockbusters, FDFS celebrations, theatrical vs OTT schedules, classic re-releases, and box-office records across Andhra & Nizam.",
+    imageUrl: "/images/vaults/pawan-kalyan.jpg",
+    coverUrl: "/images/vaults/pawan-kalyan.jpg",
+    nivritiStatus: "OG Hype & Pan-India Wave",
+    nivritiNotes:
+      "Follows Pawan Kalyan's Hari Hara Veera Mallu, OG, Ustaad Bhagat Singh alongside SSMB29, Spirit, and Telugu cinema classics.",
+    newsQuery: "Tollywood Telugu cinema Pawan Kalyan OG box office",
+    sortOrder: 10,
+    metadata: {
+      roleOrPosition: "Telugu Film Industry",
+      origin: "Hyderabad / Andhra Pradesh",
+      keyStats: [
+        { label: "Top Watch", value: "OG & Hari Hara Veera Mallu" },
+        { label: "Music", value: "Thaman & Devi Sri Prasad" },
+        { label: "Market", value: "AP/TS + Overseas" },
+      ],
+      tags: ["Tollywood", "Pawan Kalyan", "OG", "Cinema"],
+      watchlist: [
+        "[ ] They Call Him OG — Theatrical FDFS",
+        "[ ] Hari Hara Veera Mallu",
+        "[ ] SSMB29 (Rajamouli x Mahesh)",
+      ],
+    },
+    timeline: [
+      {
+        eraOrYear: "2008-2013",
+        title: "Jalsa, Gabbar Singh & Attarintiki Daredi Phenomenon",
+        description:
+          "Historic theatrical celebrations across Kakinada & Coastal Andhra rewriting industry shares.",
+        milestoneType: "era",
+      },
+      {
+        eraOrYear: "2024-2026",
+        title: "Pan-India & High-Octane Action Wave",
+        description:
+          "Sujeeth's OG hype, Pushpa/RRR global wave, and massive Telugu music albums.",
+        milestoneType: "milestone",
+      },
+    ],
+  },
+  {
+    id: "vault-telugu-titans-pkl",
+    slug: "pro-kabaddi-and-telugu-titans",
+    name: "Pro Kabaddi & Telugu Titans",
+    category: "kabaddi",
+    entityType: "team",
+    tagline: "PKL Season Momentum, Do-or-Die Raids & Telugu Kabaddi Pride",
+    summary:
+      "Complete Pro Kabaddi League order, super raids, defensive tackle strategies, Telugu Titans campaigns, and Team India Asian Games kabaddi dominance.",
+    imageUrl: "/images/vaults/kabaddi-india.jpg",
+    coverUrl: "/images/vaults/kabaddi-india.jpg",
+    nivritiStatus: "PKL Live Watch · High Intensity",
+    nivritiNotes:
+      "Following Telugu Titans' resurgence, Pawan Sehrawat raids, and India's international mat supremacy.",
+    newsQuery: "Pro Kabaddi League Telugu Titans Pawan Sehrawat schedule",
+    sortOrder: 11,
+    metadata: {
+      roleOrPosition: "Franchise & League",
+      origin: "Hyderabad / Visakhapatnam",
+      keyStats: [
+        { label: "Format", value: "Pro Kabaddi League" },
+        { label: "Signature", value: "Super 10s & High 5s" },
+        { label: "Home Venues", value: "Gachibowli & Vizag" },
+      ],
+      tags: ["PKL", "Telugu Titans", "Kabaddi", "Super Raid"],
+      watchlist: [
+        "[x] Track PKL Standings & Points Table",
+        "[ ] Telugu Titans Home Leg Matches",
+      ],
+    },
+    timeline: [
+      {
+        eraOrYear: "2014-2022",
+        title: "PKL Launch & Raid Machine Era",
+        description:
+          "Kabaddi transformed into prime-time Indian sports entertainment with Rahul Chaudhari, Pardeep Narwal, and Pawan Sehrawat.",
+        milestoneType: "era",
+      },
+      {
+        eraOrYear: "Present",
+        title: "Next-Gen Defenders & Playoffs Push",
+        description:
+          "Fast-paced mat tactics, ankle holds, and franchise rebuilds.",
+        milestoneType: "milestone",
+      },
+    ],
+  },
+  {
+    id: "vault-ap-development",
+    slug: "andhra-pradesh-development-radar",
+    name: "Andhra Pradesh Growth & Infrastructure",
+    category: "politics",
+    entityType: "topic",
+    tagline: "Kakinada Port/SEZ, Amaravati, Polavaram & Rural Digital Push",
+    summary:
+      "Tracking real civic progress, port & industrial corridors in Kakinada, IT parks in Vizag, Polavaram irrigation milestones, and Janasena governance initiatives.",
+    imageUrl: "/images/vaults/kakinada-andhra.jpg",
+    coverUrl: "/images/vaults/kakinada-andhra.jpg",
+    nivritiStatus: "Active Civic Watch · AP Growth",
+    nivritiNotes:
+      "Tracking East Godavari & Coastal AP infrastructure, roads, panchayat digital services, and employment.",
+    newsQuery: "Andhra Pradesh Kakinada port Amaravati Vizag IT development",
+    sortOrder: 12,
+    metadata: {
+      roleOrPosition: "State Infrastructure & Civic Radar",
+      origin: "Andhra Pradesh, India",
+      keyStats: [
+        { label: "Focus", value: "Ports, Roads & Tech Jobs" },
+        { label: "Coastal Hubs", value: "Kakinada · Vizag · Amaravati" },
+      ],
+      tags: ["Andhra Pradesh", "Kakinada", "Amaravati", "Civic"],
+    },
+    timeline: [
+      {
+        eraOrYear: "2024-2026",
+        title: "Infrastructure Revival & Smart City Corridors",
+        description:
+          "Renewed focus on Amaravati works, highway expansion, and coastal logistics hubs.",
+        milestoneType: "milestone",
+      },
+    ],
+  },
 ];
 
 function loadGalleryManifest(
@@ -984,53 +1114,102 @@ export async function ensureInitialDataSeeded() {
       .onConflictDoNothing();
   }
 
-  // Ensure default Kakinada Local Spots exist
-  const [{ total: spotCount }] = await db
-    .select({ total: count() })
-    .from(localSpots);
-  if (Number(spotCount) === 0) {
-    await db
-      .insert(localSpots)
-      .values([
-        {
-          id: "spot-coringa",
-          name: "Coringa Wildlife Sanctuary",
-          area: "Coringa, Kakinada",
-          category: "nature",
-          notes: "India's second-largest mangrove stretch with wooden boardwalks & boat rides.",
-          rating: 5,
-          visited: true,
-        },
-        {
-          id: "spot-beach",
-          name: "Kakinada & Uppada Beach Road",
-          area: "Coastal Highway, Kakinada",
-          category: "hangout",
-          notes: "Evening sea breeze, sunset drives, and coastal sunrise walks.",
-          rating: 5,
-          visited: true,
-        },
-        {
-          id: "spot-subbayya",
-          name: "Subbayya Gari Hotel & Kakinada Kaja",
-          area: "Rama Rao Peta, Kakinada",
-          category: "food",
-          notes: "Iconic traditional Andhra meals (Butta Bhojanam) and authentic Kotayya Kaja.",
-          rating: 5,
-          visited: true,
-        },
-        {
-          id: "spot-vivekananda",
-          name: "Vivekananda Park & Smart City Waterfront",
-          area: "Main Road, Kakinada",
-          category: "civic",
-          notes: "Green city hangout and urban development landmark.",
-          rating: 4,
-          visited: true,
-        },
-      ])
-      .onConflictDoNothing();
-  }
+  // Ensure default Kakinada & Andhra Pradesh Local Spots exist cleanly
+  await db
+    .insert(localSpots)
+    .values([
+      {
+        id: "spot-coringa",
+        name: "Coringa Wildlife Sanctuary",
+        area: "Coringa, Kakinada",
+        category: "nature",
+        notes: "India's second-largest mangrove stretch with wooden boardwalks & boat rides.",
+        rating: 5,
+        visited: true,
+      },
+      {
+        id: "spot-beach",
+        name: "Kakinada & Uppada Beach Road",
+        area: "Coastal Highway, Kakinada",
+        category: "hangout",
+        notes: "Evening sea breeze, sunset drives, and coastal sunrise walks.",
+        rating: 5,
+        visited: true,
+      },
+      {
+        id: "spot-subbayya",
+        name: "Subbayya Gari Hotel & Kakinada Kaja",
+        area: "Rama Rao Peta, Kakinada",
+        category: "food",
+        notes: "Iconic traditional Andhra meals (Butta Bhojanam) and authentic Kotayya Kaja.",
+        rating: 5,
+        visited: true,
+      },
+      {
+        id: "spot-vivekananda",
+        name: "Vivekananda Park & Smart City Waterfront",
+        area: "Main Road, Kakinada",
+        category: "civic",
+        notes: "Green city hangout and urban development landmark.",
+        rating: 4,
+        visited: true,
+      },
+      {
+        id: "spot-hope-island",
+        name: "Hope Island & Kakinada Bay Boat Ride",
+        area: "Kakinada Coast, Bay of Bengal",
+        category: "travel",
+        notes: "Scenic tadpole-shaped sandspit sheltering Kakinada harbor; calm boat trip spot.",
+        rating: 5,
+        visited: false,
+      },
+      {
+        id: "spot-uppada",
+        name: "Uppada Handloom Village & Coastal Cliff",
+        area: "Uppada, East Godavari",
+        category: "travel",
+        notes: "Famous Jamdani silk weavers, fresh fish market, and scenic coastal highway.",
+        rating: 5,
+        visited: true,
+      },
+      {
+        id: "spot-annavaram",
+        name: "Annavaram Satyanarayana Swamy Temple",
+        area: "Ratnagiri Hill, Kakinada District",
+        category: "travel",
+        notes: "Hilltop temple overlooking Pampa River, iconic wheat ravva prasadam (~45 km from city).",
+        rating: 5,
+        visited: true,
+      },
+      {
+        id: "spot-yanam",
+        name: "Yanam Godavari Riverfront & Tower",
+        area: "Yanam (30 mins from Kakinada)",
+        category: "hangout",
+        notes: "French heritage touches, riverfront promenade, and quiet weekend drive.",
+        rating: 4,
+        visited: true,
+      },
+      {
+        id: "spot-vizag-rk",
+        name: "Visakhapatnam RK Beach & Kailasagiri",
+        area: "Vizag, Coastal AP",
+        category: "travel",
+        notes: "Tech parks, Rushikonda coast, submarine museum, and hilltop bay views.",
+        rating: 5,
+        visited: true,
+      },
+      {
+        id: "spot-araku",
+        name: "Araku Valley & Lambasingi Coffee Drive",
+        area: "Alluri Sitarama Raju District, AP",
+        category: "nature",
+        notes: "Misty Eastern Ghats valleys, Borra Caves, and winter coffee plantations.",
+        rating: 5,
+        visited: false,
+      },
+    ])
+    .onConflictDoNothing();
 
   if (existingRows.length > 0) {
     seededInProcess = true;

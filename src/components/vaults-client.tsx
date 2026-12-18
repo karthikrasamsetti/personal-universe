@@ -13,6 +13,7 @@ import {
   Loader2,
   ArrowUpRight,
   Images,
+  MapPin,
 } from "lucide-react";
 import { CATEGORY_META, cn } from "@/lib/utils";
 import { ImageUploader } from "@/components/image-uploader";
@@ -174,14 +175,23 @@ export function VaultsClient({
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="inline-flex shrink-0 items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-xs font-bold text-zinc-950 transition hover:bg-amber-300"
-        >
-          <Plus className="h-4 w-4" />
-          Add Profile / Topic
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/vaults/kakinada-andhra-pradesh"
+            className="surface-elevated inline-flex shrink-0 items-center gap-1.5 rounded-2xl px-4 py-3 text-xs font-semibold text-sky-400 transition hover:border-sky-400/50"
+          >
+            <MapPin className="h-3.5 w-3.5" />
+            Kakinada &amp; AP Spots
+          </Link>
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="inline-flex shrink-0 items-center gap-2 rounded-2xl bg-amber-400 px-5 py-3 text-xs font-bold text-zinc-950 transition hover:bg-amber-300"
+          >
+            <Plus className="h-4 w-4" />
+            Add Profile / Topic
+          </button>
+        </div>
       </div>
 
       {/* Search & Archive Controls */}
@@ -349,8 +359,14 @@ export function VaultsClient({
 
       {/* Add Profile Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-          <div className="surface-card max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl p-6 shadow-2xl">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="surface-card max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl p-5 shadow-2xl sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold text-[var(--text-primary)]">
                 Add Customizable Interest Vault

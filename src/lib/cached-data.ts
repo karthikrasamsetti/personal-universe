@@ -23,6 +23,7 @@ import {
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import { getLiveCityWeather } from "@/lib/weather";
 import { CACHE_TAGS } from "@/lib/cache-tags";
+import { fetchGithubShowcase, mergePortfolioProfile } from "@/lib/portfolio";
 
 function toIsoDate(value: Date | string): string {
   const d = value instanceof Date ? value : new Date(value);
@@ -450,5 +451,26 @@ export async function getCachedAiLabStats() {
     vaultCount: Number(vCount?.total ?? 0),
     journeyCount: Number(jCount?.total ?? 0),
     postCount: Number(pCount?.total ?? 0),
+  };
+}
+
+export async function getCachedPortfolioShowcase() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.journey, CACHE_TAGS.preferences);
+
+  const [prefs, entries] = await Promise.all([
+    getCachedPreferences(),
+    getCachedJourneyEntries(),
+  ]);
+
+  const portfolio = mergePortfolioProfile(prefs?.portfolioProfile);
+  const github = await fetchGithubShowcase(portfolio.githubUsername);
+
+  return {
+    displayName: prefs?.displayName ?? "Karthik",
+    portfolio,
+    github,
+    entries,
   };
 }

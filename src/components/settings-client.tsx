@@ -83,17 +83,56 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
       pushSubscriberCount: number;
     };
   } | null>(null);
+  const [resourceUsage, setResourceUsage] = useState<{
+    neon: { usedMb: number; limitMb: number; usedPct: number };
+    images: {
+      vercelBlobCount: number;
+      externalUrlCount: number;
+      localStaticCount: number;
+      blobSoftCap: number;
+    };
+    ai: { enabled: boolean; requestsToday: number; dailyLimit: number };
+    tables: Record<string, number>;
+  } | null>(null);
+  const [pruning, setPruning] = useState(false);
   const [revalidating, setRevalidating] = useState(false);
   const [autoAdaptTheme, setAutoAdaptTheme] = useState(false);
 
   async function refreshTelemetry() {
     try {
-      const res = await fetch("/api/health", { cache: "no-store" });
-      if (res.ok) {
-        setHealthTelemetry(await res.json());
+      const [hRes, rRes] = await Promise.all([
+        fetch("/api/health", { cache: "no-store" }),
+        fetch("/api/resources", { cache: "no-store" }),
+      ]);
+      if (hRes.ok) {
+        setHealthTelemetry(await hRes.json());
+      }
+      if (rRes.ok) {
+        setResourceUsage(await rRes.json());
       }
     } catch {
       // ignore
+    }
+  }
+
+  async function handlePruneOldArticles() {
+    setPruning(true);
+    try {
+      const res = await fetch("/api/resources", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "prune-old-news" }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        toast.success(
+          `Cleaned ${data.prunedNews} old news & ${data.prunedTech} old tech items!`
+        );
+        await refreshTelemetry();
+        router.refresh();
+      }
+    } finally {
+      setPruning(false);
     }
   }
 
@@ -843,6 +882,101 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
             Export JSON Backup
           </a>
         </div>
+      </section>
+
+      {/* Free-Tier Database & Image Storage Balance Monitor */}
+      <section className="surface-card space-y-4 rounded-3xl p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Database className="h-4 w-4 text-sky-400" />
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              Free-Tier Database &amp; Image Storage Balance
+            </h2>
+          </div>
+          {resourceUsage && (
+            <span className="surface-elevated rounded-full px-2.5 py-0.5 text-[10px] font-bold text-emerald-400">
+              {resourceUsage.neon.usedMb} / {resourceUsage.neon.limitMb} MB ({resourceUsage.neon.usedPct}%)
+            </span>
+          )}
+        </div>
+
+        {resourceUsage ? (
+          <div className="space-y-4">
+            <div className="surface-elevated space-y-2 rounded-2xl p-3.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-[var(--text-secondary)]">
+                  Neon Free Postgres Storage (512 MB limit)
+                </span>
+                <span className="font-bold text-emerald-400">
+                  {resourceUsage.neon.usedMb} MB used
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-black/30">
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-all",
+                    resourceUsage.neon.usedPct > 75 ? "bg-amber-400" : "bg-emerald-400"
+                  )}
+                  style={{ width: `${Math.max(2, resourceUsage.neon.usedPct)}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <div className="surface-elevated rounded-2xl p-3">
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  Vercel Blob Uploads
+                </p>
+                <p className="mt-1 text-sm font-extrabold text-[var(--text-primary)]">
+                  {resourceUsage.images.vercelBlobCount} files
+                </p>
+              </div>
+              <div className="surface-elevated rounded-2xl p-3">
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  External/Wiki Pics
+                </p>
+                <p className="mt-1 text-sm font-extrabold text-sky-400">
+                  {resourceUsage.images.externalUrlCount + resourceUsage.images.localStaticCount} free
+                </p>
+              </div>
+              <div className="surface-elevated rounded-2xl p-3">
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  News + Tech Rows
+                </p>
+                <p className="mt-1 text-sm font-extrabold text-amber-400">
+                  {(resourceUsage.tables.newsItems ?? 0) + (resourceUsage.tables.techArticles ?? 0)}
+                </p>
+              </div>
+              <div className="surface-elevated rounded-2xl p-3">
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  Vaults &amp; Spots
+                </p>
+                <p className="mt-1 text-sm font-extrabold text-emerald-400">
+                  {resourceUsage.tables.vaults ?? 0} · {resourceUsage.tables.localSpots ?? 0}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Tip: Using Wiki/Google image URLs costs zero Vercel Blob storage; prune older RSS articles anytime to keep DB lean.
+              </p>
+              <button
+                type="button"
+                disabled={pruning}
+                onClick={handlePruneOldArticles}
+                className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-amber-400 hover:border-amber-400/40"
+              >
+                <RefreshCw className={cn("h-3 w-3", pruning && "animate-spin")} />
+                {pruning ? "Cleaning..." : "Prune >14d Old News"}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-[var(--text-muted)]">
+            Loading live Neon database size and Blob image counts...
+          </p>
+        )}
       </section>
     </div>
   );

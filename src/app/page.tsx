@@ -296,7 +296,15 @@ export default function LandingPage() {
 
       <footer className="border-t border-zinc-800/80 py-8 text-xs text-zinc-500">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-5 sm:flex-row">
-          <span>Personal Universe · Next.js 16 · Neon pgvector · Better Auth</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <span>Personal Universe · Next.js 16 · Neon pgvector · Better Auth</span>
+            <Link
+              href="/portfolio"
+              className="font-semibold text-amber-400 hover:underline"
+            >
+              Public Portfolio →
+            </Link>
+          </div>
           <span className="inline-flex items-center gap-1 text-amber-300/80">
             <MapPin className="h-3 w-3" /> Default Radar: Kakinada, Andhra Pradesh
           </span>

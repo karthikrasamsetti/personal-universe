@@ -209,6 +209,40 @@ export const knowledgeVectors = pgTable(
   ]
 );
 
+export type PortfolioAppItem = {
+  id: string;
+  name: string;
+  description: string;
+  url: string;
+  githubUrl: string;
+  platform: string;
+  stack: string[];
+  status: string;
+};
+
+export type PortfolioExperienceItem = {
+  id: string;
+  role: string;
+  company: string;
+  period: string;
+  highlights: string[];
+};
+
+export type PortfolioProfile = {
+  headline: string;
+  bio: string;
+  location: string;
+  githubUsername: string;
+  linkedinUrl: string;
+  resumeUrl: string;
+  email: string;
+  isPublicPortfolio: boolean;
+  skills: string[];
+  apps: PortfolioAppItem[];
+  experience: PortfolioExperienceItem[];
+  achievements: string[];
+};
+
 export const userPreferences = pgTable("user_preferences", {
   id: text("id").primaryKey(), // "owner"
   displayName: text("display_name").notNull().default("Karthik"),
@@ -216,7 +250,7 @@ export const userPreferences = pgTable("user_preferences", {
   defaultRegion: text("default_region").notNull().default("Andhra Pradesh"),
   preferredModel: text("preferred_model").notNull().default("google/gemini-3.5-flash"),
   fastModel: text("fast_model").notNull().default("google/gemini-3.5-flash-lite"),
-  themeMode: text("theme_mode").notNull().default("obsidian"), // obsidian | daylight | saffron
+  themeMode: text("theme_mode").notNull().default("obsidian"), // obsidian | daylight | saffron | nothing
   aiEnabled: boolean("ai_enabled").notNull().default(true),
   aiDailyLimit: integer("ai_daily_limit").notNull().default(40),
   aiRequestsToday: integer("ai_requests_today").notNull().default(0),
@@ -226,6 +260,7 @@ export const userPreferences = pgTable("user_preferences", {
   webhookSecret: text("webhook_secret").notNull().default(""),
   vapidPublicKey: text("vapid_public_key").notNull().default(""),
   vapidPrivateKey: text("vapid_private_key").notNull().default(""),
+  portfolioProfile: jsonb("portfolio_profile").$type<PortfolioProfile>(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

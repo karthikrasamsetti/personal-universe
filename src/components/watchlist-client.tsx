@@ -259,8 +259,14 @@ export function WatchlistClient({
 
       {/* Add Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-          <div className="surface-card max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl p-6">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 backdrop-blur-md sm:items-center sm:p-4"
+          onClick={() => setModalOpen(false)}
+        >
+          <div
+            className="surface-card max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-5 sm:rounded-3xl sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <BookmarkCheck className="h-4 w-4 text-amber-400" />
