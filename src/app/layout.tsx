@@ -52,7 +52,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         {children}
-        <Toaster richColors position="bottom-right" />
+        <Toaster
+          richColors
+          position="top-center"
+          swipeDirections={["top", "left", "right"]}
+          mobileOffset={{ top: 12 }}
+          offset={{ top: 16 }}
+        />
       </body>
     </html>
   );
