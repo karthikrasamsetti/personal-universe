@@ -26,6 +26,8 @@ import {
   X,
   Minimize2,
   Maximize2,
+  Zap,
+  Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -46,6 +48,17 @@ const NAV_ITEMS = [
   { href: "/studio", label: "Studio", icon: NotebookPen },
   { href: "/graph", label: "Graph", icon: Network },
   { href: "/ai", label: "AI Lab", icon: BrainCircuit },
+];
+
+const PRIMARY_DESKTOP_HREFS = ["/pulse", "/vaults", "/jobs", "/studio", "/ai"];
+
+const SIDE_HUBS = [
+  { href: "/tech", label: "Tech Radar", icon: Cpu, desc: "AI, Playwright & engineering news" },
+  { href: "/watchlist", label: "Watchlist Queue", icon: BookmarkCheck, desc: "Movies, matches & books" },
+  { href: "/journey", label: "Portfolio & Journey", icon: Route, desc: "GitHub, LinkedIn, apps & timeline" },
+  { href: "/graph", label: "Knowledge Graph", icon: Network, desc: "Connected vaults & notes map" },
+  { href: "/quick", label: "Quick Mini Popup", icon: Zap, desc: "Instant ₹ spend & daily note card" },
+  { href: "/portfolio", label: "Public Portfolio", icon: Globe, desc: "Shareable developer showcase" },
 ];
 
 const THEMES = ["obsidian", "nothing", "saffron", "daylight"] as const;
@@ -79,6 +92,7 @@ export function AppShell({
   const [cmdOpen, setCmdOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [desktopSideOpen, setDesktopSideOpen] = useState(false);
   const [simpleMode, setSimpleMode] = useState(false);
   const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
   const [installEvent, setInstallEvent] =
@@ -211,9 +225,11 @@ export function AppShell({
             </Link>
           </div>
 
-          {/* Center Navigation Pills */}
-          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto rounded-xl p-0.5 md:flex">
-            {NAV_ITEMS.map((item) => {
+          {/* Center Navigation Pills (Clean 5 Core Tabs on Desktop) */}
+          <nav className="hidden items-center justify-center gap-1 rounded-xl p-0.5 md:flex">
+            {NAV_ITEMS.filter((it) =>
+              PRIMARY_DESKTOP_HREFS.includes(it.href)
+            ).map((item) => {
               const Icon = item.icon;
               const active =
                 pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -226,7 +242,7 @@ export function AppShell({
                     if (pathname !== item.href) setNavigatingTo(item.href);
                   }}
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition lg:px-3",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition lg:px-3.5",
                     active
                       ? "bg-amber-400 text-zinc-950 shadow-sm"
                       : "text-[var(--text-secondary)] hover:bg-white/5 hover:text-[var(--text-primary)]"
@@ -239,7 +255,7 @@ export function AppShell({
             })}
           </nav>
 
-          {/* Right Utilities */}
+          {/* Right Utilities (Minimal & Uncluttered) */}
           <div className="flex shrink-0 items-center gap-1.5">
             {installEvent && (
               <button
@@ -259,7 +275,6 @@ export function AppShell({
                 <span className="hidden lg:inline">Install</span>
               </button>
             )}
-            <FocusTimer />
 
             <button
               type="button"
@@ -286,51 +301,17 @@ export function AppShell({
 
             <button
               type="button"
-              onClick={toggleSimpleMode}
-              title={simpleMode ? "Simple Mode ON (click for Full View)" : "Switch to Simple Clean Mode"}
+              onClick={() => setDesktopSideOpen(true)}
+              title="Side Menu: More Hubs, Timer, Theme & Settings"
               className={cn(
-                "surface-elevated hidden rounded-xl p-2 transition md:inline-flex",
-                simpleMode
-                  ? "border-amber-400/50 text-amber-400"
-                  : "text-[var(--text-secondary)] hover:text-amber-400"
-              )}
-            >
-              {simpleMode ? (
-                <Minimize2 className="h-3.5 w-3.5" />
-              ) : (
-                <Maximize2 className="h-3.5 w-3.5" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={cycleTheme}
-              title={`Theme: ${theme} (click to switch)`}
-              className="surface-elevated hidden rounded-xl p-2 text-[var(--text-secondary)] transition hover:text-amber-400 md:inline-flex"
-            >
-              <ThemeIcon className="h-3.5 w-3.5" />
-            </button>
-
-            <Link
-              href="/settings"
-              title="Settings"
-              className={cn(
-                "surface-elevated hidden rounded-xl p-2 transition md:inline-flex",
-                pathname === "/settings"
-                  ? "text-amber-400"
+                "surface-elevated hidden items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition md:inline-flex",
+                desktopSideOpen
+                  ? "border-amber-400 text-amber-400"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               )}
             >
-              <Settings className="h-3.5 w-3.5" />
-            </Link>
-
-            <button
-              type="button"
-              onClick={handleSignOut}
-              title="Sign Out"
-              className="surface-elevated hidden rounded-xl p-2 text-[var(--text-secondary)] transition hover:text-rose-400 md:inline-flex"
-            >
-              <LogOut className="h-3.5 w-3.5" />
+              <LayoutGrid className="h-3.5 w-3.5 text-amber-400" />
+              <span className="hidden lg:inline">Menu</span>
             </button>
           </div>
         </header>
@@ -497,6 +478,121 @@ export function AppShell({
         </div>
       )}
 
+      {/* Desktop Slide-Over Side Menu */}
+      {desktopSideOpen && (
+        <div
+          className="fixed inset-0 z-50 hidden justify-end bg-black/60 backdrop-blur-sm md:flex"
+          onClick={() => setDesktopSideOpen(false)}
+        >
+          <aside
+            className="surface-card flex h-full w-80 flex-col justify-between overflow-y-auto border-l border-[var(--border-hairline)] p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                  More Hubs &amp; Controls
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setDesktopSideOpen(false)}
+                  className="surface-elevated rounded-xl p-1.5 text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="surface-elevated flex items-center justify-between rounded-2xl p-3">
+                <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                  Focus Timer
+                </span>
+                <FocusTimer />
+              </div>
+
+              <div className="space-y-1.5">
+                {SIDE_HUBS.map((hub) => {
+                  const Icon = hub.icon;
+                  const active =
+                    pathname === hub.href || pathname.startsWith(`${hub.href}/`);
+                  return (
+                    <Link
+                      key={hub.href}
+                      href={hub.href}
+                      prefetch={true}
+                      onClick={() => {
+                        setDesktopSideOpen(false);
+                        if (pathname !== hub.href) setNavigatingTo(hub.href);
+                      }}
+                      className={cn(
+                        "surface-elevated flex items-start gap-3 rounded-2xl p-3 transition hover:border-amber-400/50",
+                        active && "border-amber-400 bg-amber-400/10"
+                      )}
+                    >
+                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[var(--text-primary)]">
+                          {hub.label}
+                        </p>
+                        <p className="text-[10px] text-[var(--text-muted)]">
+                          {hub.desc}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="mt-6 space-y-2 border-t border-[var(--border-hairline)] pt-4">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={toggleSimpleMode}
+                  className={cn(
+                    "surface-elevated flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold",
+                    simpleMode ? "border-amber-400 text-amber-400" : "text-[var(--text-primary)]"
+                  )}
+                >
+                  {simpleMode ? (
+                    <Minimize2 className="h-3.5 w-3.5 text-amber-400" />
+                  ) : (
+                    <Maximize2 className="h-3.5 w-3.5 text-sky-400" />
+                  )}
+                  {simpleMode ? "Simple UI" : "Full UI"}
+                </button>
+                <button
+                  type="button"
+                  onClick={cycleTheme}
+                  className="surface-elevated flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold capitalize text-[var(--text-primary)]"
+                >
+                  <ThemeIcon className="h-3.5 w-3.5 text-amber-400" />
+                  {theme}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/settings"
+                  onClick={() => setDesktopSideOpen(false)}
+                  className="surface-elevated flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-sky-400"
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  Settings
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="surface-elevated flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold text-rose-400"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* Command Palette & Quick Capture */}
       <CommandPalette
         open={cmdOpen}
         onClose={() => setCmdOpen(false)}
