@@ -151,6 +151,7 @@ export const notesPosts = pgTable("notes_posts", {
   teachingOutline: jsonb("teaching_outline").$type<TeachingOutline | null>(),
   aiSummary: text("ai_summary").notNull().default(""),
   isPinned: boolean("is_pinned").notNull().default(false),
+  isPublic: boolean("is_public").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
@@ -223,6 +224,8 @@ export const userPreferences = pgTable("user_preferences", {
   targetWeightKg: text("target_weight_kg").notNull().default("72"),
   monthlyBudget: integer("monthly_budget").notNull().default(25000),
   webhookSecret: text("webhook_secret").notNull().default(""),
+  vapidPublicKey: text("vapid_public_key").notNull().default(""),
+  vapidPrivateKey: text("vapid_private_key").notNull().default(""),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
@@ -329,5 +332,13 @@ export const expenseLogs = pgTable("expense_logs", {
   entryType: text("entry_type").notNull().default("expense"), // expense | saving
   logDate: text("log_date").notNull(), // YYYY-MM-DD
   note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: text("id").primaryKey(),
+  endpoint: text("endpoint").notNull().unique(),
+  keys: jsonb("keys").$type<{ p256dh: string; auth: string }>().notNull(),
+  userAgent: text("user_agent").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

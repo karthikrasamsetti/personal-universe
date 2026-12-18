@@ -84,11 +84,10 @@ export function KnowledgeGraphClient({
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
-        {/* SVG Constellation */}
-        <div className="surface-card overflow-hidden rounded-3xl p-4 lg:col-span-8">
+        <div className="surface-card min-w-0 overflow-hidden rounded-3xl p-4 lg:col-span-8">
           <svg
             viewBox="0 0 800 500"
-            className="h-[420px] w-full rounded-2xl bg-black/25"
+            className="h-[250px] w-full rounded-2xl bg-black/25 sm:h-[420px]"
           >
             {/* Center Hub */}
             <circle

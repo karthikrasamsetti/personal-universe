@@ -126,6 +126,53 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
     }
   }
 
+  function urlBase64ToUint8Array(base64String: string) {
+    const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) {
+      outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+  }
+
+  async function subscribeBrowserToWebPush(reg: ServiceWorkerRegistration) {
+    if (!("PushManager" in window)) return false;
+    try {
+      const keyRes = await fetch("/api/notifications/subscribe");
+      if (!keyRes.ok) return false;
+      const { publicKey } = (await keyRes.json()) as { publicKey?: string };
+      if (!publicKey) return false;
+
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey),
+        });
+      }
+      const subJson = sub.toJSON();
+      if (subJson.endpoint && subJson.keys?.p256dh && subJson.keys?.auth) {
+        const saveRes = await fetch("/api/notifications/subscribe", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            endpoint: subJson.endpoint,
+            keys: {
+              p256dh: subJson.keys.p256dh,
+              auth: subJson.keys.auth,
+            },
+          }),
+        });
+        return saveRes.ok;
+      }
+    } catch (err) {
+      console.warn("[WebPush] Browser subscription skipped:", err);
+    }
+    return false;
+  }
+
   async function handleEnableNotifications() {
     if (typeof window === "undefined" || !("Notification" in window)) {
       toast.info("Notifications are not supported in this browser.");
@@ -134,14 +181,22 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
     const perm = await Notification.requestPermission();
     setNotifStatus(perm);
     if (perm === "granted") {
+      let pushSaved = false;
       if ("serviceWorker" in navigator) {
         const reg = await navigator.serviceWorker.ready;
+        pushSaved = await subscribeBrowserToWebPush(reg);
         await reg.showNotification("Personal Universe Alerts Enabled", {
-          body: "Your mobile quick-alerts & daily check-ins are ready on Nothing Phone (2a)!",
+          body: pushSaved
+            ? "Server Web Push active! Daily sync & alerts ready on Nothing Phone (2a)."
+            : "Local PWA notifications ready on Nothing Phone (2a)!",
           icon: "/images/icon-192.png",
         });
       }
-      toast.success("Mobile notifications enabled!");
+      toast.success(
+        pushSaved
+          ? "Web Push subscribed & mobile alerts enabled!"
+          : "Mobile notifications enabled!"
+      );
     } else {
       toast.info("Notifications permission declined.");
     }
@@ -153,6 +208,27 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
       await handleEnableNotifications();
       return;
     }
+    try {
+      const pushRes = await fetch("/api/notifications/subscribe", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: "Daily Pulse & Habit Check-In",
+          body: "Server Web Push test! Tap to speak your day (weight, spend ₹, or QA learning).",
+          url: "/pulse?capture=voice",
+        }),
+      });
+      if (pushRes.ok) {
+        const result = (await pushRes.json()) as { sent?: number; total?: number };
+        if ((result.sent ?? 0) > 0) {
+          toast.success(`Server Web Push delivered to ${result.sent} device(s)!`);
+          return;
+        }
+      }
+    } catch {
+      // Fallback to local service worker notification below
+    }
+
     if ("serviceWorker" in navigator) {
       const reg = await navigator.serviceWorker.ready;
       await reg.showNotification("Daily Pulse & Habit Check-In", {
@@ -179,8 +255,8 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
   }
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <div className="surface-card rounded-3xl p-6">
+    <div className="w-full min-w-0 max-w-2xl space-y-6">
+      <div className="surface-card rounded-3xl p-4 sm:p-6">
         <h1 className="text-2xl font-extrabold text-[var(--text-primary)]">
           Settings &amp; AI Gateway
         </h1>

@@ -18,6 +18,8 @@ import {
   Brain,
   Layers,
   CheckCircle2,
+  Globe,
+  Share2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
@@ -39,6 +41,7 @@ export type NotePost = {
   teachingOutline: TeachingOutline | null;
   aiSummary: string;
   isPinned: boolean;
+  isPublic?: boolean;
   createdAt: string | Date;
 };
 
@@ -169,6 +172,28 @@ export function StudioClient({
     }
   }
 
+  async function handleToggleShare(post: NotePost) {
+    const nextPublic = !post.isPublic;
+    const res = await fetch("/api/posts", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: post.id, isPublic: nextPublic }),
+    });
+    const data = await res.json();
+    if (data.post) {
+      setPosts(posts.map((p) => (p.id === post.id ? data.post : p)));
+      if (nextPublic) {
+        const shareUrl = `${window.location.origin}/share/${post.id}`;
+        await navigator.clipboard?.writeText(shareUrl).catch(() => {});
+        toast.success("Public lesson link enabled & copied!", {
+          description: `/share/${post.id}`,
+        });
+      } else {
+        toast.info("Lesson made private again.");
+      }
+    }
+  }
+
   async function handleGenerateOutline(post: NotePost) {
     setConvertingId(post.id);
     setAiWarning(null);
@@ -199,8 +224,8 @@ export function StudioClient({
       : posts.filter((p) => p.postType === filterType);
 
   return (
-    <div className="space-y-6">
-      <div className="surface-card flex flex-col justify-between gap-4 rounded-3xl p-6 sm:flex-row sm:items-center">
+    <div className="min-w-0 space-y-6">
+      <div className="surface-card flex flex-col justify-between gap-4 rounded-3xl p-4 sm:flex-row sm:items-center sm:p-6">
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-amber-400">
             Personal Stream &amp; Craft
@@ -389,7 +414,7 @@ export function StudioClient({
       {/* Posts Feed */}
       <div className="space-y-4">
         {filtered.map((post) => (
-          <article key={post.id} className="surface-card rounded-3xl p-6">
+          <article key={post.id} className="surface-card min-w-0 overflow-hidden rounded-3xl p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-3 py-0.5 text-[11px] font-bold capitalize text-sky-300">
@@ -400,7 +425,7 @@ export function StudioClient({
                 </span>
               </div>
 
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {!post.teachingOutline && (
                   <button
                     type="button"
@@ -414,6 +439,35 @@ export function StudioClient({
                       <Sparkles className="h-3 w-3" />
                     )}
                     Turn into Teaching Plan
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleShare(post)}
+                  title={post.isPublic ? "Public link active — click to make private" : "Publish read-only share link"}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-xl border px-2.5 py-1 text-[11px] font-medium transition",
+                    post.isPublic
+                      ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-white/10 bg-white/[0.03] text-slate-400 hover:text-emerald-300"
+                  )}
+                >
+                  <Globe className="h-3 w-3" />
+                  {post.isPublic ? "Public" : "Share"}
+                </button>
+                {post.isPublic && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const shareUrl = `${window.location.origin}/share/${post.id}`;
+                      navigator.clipboard.writeText(shareUrl);
+                      toast.success("Public URL copied!");
+                    }}
+                    title="Copy public share URL"
+                    className="rounded-xl p-1.5 text-emerald-300 hover:bg-emerald-500/15"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
                   </button>
                 )}
 

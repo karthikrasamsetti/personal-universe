@@ -184,6 +184,8 @@ export async function PATCH(request: Request) {
       .set({
         isPinned:
           typeof body.isPinned === "boolean" ? body.isPinned : existing.isPinned,
+        isPublic:
+          typeof body.isPublic === "boolean" ? body.isPublic : existing.isPublic,
         teachingOutline,
         updatedAt: new Date(),
       })

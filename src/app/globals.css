@@ -59,9 +59,13 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 body {
+  overflow-x: clip;
+  max-width: 100%;
   background-color: var(--bg-canvas);
   background-image:
     radial-gradient(ellipse 80% 45% at 50% -15%, var(--glow-top), transparent),

@@ -412,7 +412,7 @@ export function PulseClient({
     <div className="space-y-6">
       {/* Top Editorial Bento Header */}
       <section className="grid gap-4 lg:grid-cols-12">
-        <div className="surface-card relative overflow-hidden rounded-3xl p-6 lg:col-span-8">
+        <div className="surface-card relative min-w-0 overflow-hidden rounded-3xl p-4 sm:p-6 lg:col-span-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -425,7 +425,7 @@ export function PulseClient({
                   {timeMood} · Auto-Sync 7 AM &amp; 7 PM IST
                 </span>
               </div>
-              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-4xl">
+              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-4xl">
                 Daily Pulse for{" "}
                 <span className="font-editorial text-[1.12em] font-normal italic text-amber-400">
                   {displayName}
@@ -483,7 +483,7 @@ export function PulseClient({
         </div>
 
         {/* Live Kakinada Weather Card */}
-        <div className="surface-card flex flex-col justify-between rounded-3xl p-6 lg:col-span-4">
+        <div className="surface-card flex min-w-0 flex-col justify-between rounded-3xl p-5 sm:p-6 lg:col-span-4">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-widest text-[var(--text-muted)]">
               Local Weather
@@ -534,7 +534,7 @@ export function PulseClient({
       </section>
 
       {/* Quick Watchlist HD Avatar Strip */}
-      <section className="flex gap-3 overflow-x-auto pb-1">
+      <section className="flex w-full max-w-full gap-3 overflow-x-auto pb-1">
         {vaultStrip.map((v) => {
           const isEmblem = v.imageUrl && v.coverUrl && v.imageUrl !== v.coverUrl;
           return (
@@ -644,7 +644,7 @@ export function PulseClient({
       {/* Asymmetric 12-Col Body: News & AI Briefing (8) + Habits & Queue (4) */}
       <div className="grid gap-6 lg:grid-cols-12">
         {/* Left 8 Cols: AI Briefing + Live News */}
-        <div className="space-y-6 lg:col-span-8">
+        <div className="min-w-0 space-y-6 lg:col-span-8">
           {/* AI Briefing */}
           <section className="surface-card rounded-3xl p-6">
             <div className="mb-3 flex items-center justify-between">
@@ -717,9 +717,9 @@ export function PulseClient({
           </section>
 
           {/* Category & Trusted Source Filters + Adaptive Layout Switcher */}
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-1 gap-2 overflow-x-auto pb-1">
+          <div className="min-w-0 space-y-2">
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 w-full flex-1 gap-2 overflow-x-auto pb-1">
                 {categories.map((cat) => (
                   <button
                     key={cat}
@@ -995,7 +995,7 @@ export function PulseClient({
         </div>
 
         {/* Right 4 Cols: Voice/Weight/Budget + Daily Win + Daily Habits + Watchlist Spotlight */}
-        <aside className="space-y-6 lg:col-span-4">
+        <aside className="min-w-0 space-y-6 lg:col-span-4">
           <DailyTrackerWidget
             initialHealth={initialHealth}
             initialExpenses={initialExpenses}

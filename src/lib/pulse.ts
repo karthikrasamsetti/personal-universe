@@ -7,6 +7,7 @@ import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import { refreshNewsForAllVaults } from "@/lib/rss";
 import { refreshLatestJobs } from "@/lib/jobs";
 import { refreshTechNews } from "@/lib/tech-news";
+import { sendPushNotificationToAll } from "@/lib/web-push";
 import {
   FAST_MODEL,
   consumeAiQuota,
@@ -157,6 +158,18 @@ Produce:
         .returning();
       briefingRecord = saved;
     }
+  }
+
+  try {
+    if (insertedCount > 0 || jobsResult.insertedCount > 0 || techResult.insertedCount > 0) {
+      await sendPushNotificationToAll({
+        title: `Daily Pulse · ${insertedCount} News · ${jobsResult.insertedCount} QA Jobs`,
+        body: `Synced ${techResult.insertedCount} AI/Tech updates & local ${location} stories. Tap to open Pulse or Voice Capture.`,
+        url: "/pulse",
+      });
+    }
+  } catch (err) {
+    console.warn("[WebPush] Broadcast skipped:", err);
   }
 
   return {

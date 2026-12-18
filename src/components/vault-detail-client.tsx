@@ -735,7 +735,7 @@ export function VaultDetailClient({
       <div className="grid gap-6 lg:grid-cols-12">
         <div
           className={cn(
-            "space-y-6",
+            "min-w-0 space-y-6",
             activeTab === "news" || activeTab === "gallery"
               ? "hidden"
               : activeTab === "all"
@@ -1084,7 +1084,7 @@ export function VaultDetailClient({
         {(activeTab === "all" || activeTab === "news") && (
           <aside
             className={cn(
-              "space-y-4",
+              "min-w-0 space-y-4",
               activeTab === "news" ? "lg:col-span-12" : "lg:col-span-4"
             )}
           >

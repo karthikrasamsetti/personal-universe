@@ -70,7 +70,7 @@ export function AiLabClient({
   }
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col gap-4 md:h-[calc(100vh-4rem)]">
+    <div className="flex h-[calc(100dvh-11rem)] min-w-0 flex-col gap-3 md:h-[calc(100dvh-4.5rem)] md:gap-4">
       {/* Header & RAG Telemetry */}
       <div className="surface-card flex flex-col justify-between gap-3 rounded-3xl p-5 sm:flex-row sm:items-center">
         <div>

@@ -23,6 +23,8 @@ import {
   CloudSun,
   Download,
   Mic,
+  LayoutGrid,
+  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -75,6 +77,7 @@ export function AppShell({
   );
   const [cmdOpen, setCmdOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [installEvent, setInstallEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
 
@@ -141,19 +144,20 @@ export function AppShell({
     theme === "daylight" ? SunMedium : theme === "saffron" ? Flame : Moon;
 
   return (
-    <div className="dot-canvas min-h-screen pb-24 md:pb-12">
+    <div className="dot-canvas min-h-[100dvh] overflow-x-clip pb-28 md:pb-12">
       {/* Floating Top OS Dock */}
-      <div className="sticky top-0 z-40 px-3 pt-3 sm:px-6">
-        <header className="surface-dock mx-auto flex max-w-7xl items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 shadow-xl">
+      <div className="sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3">
+        <header className="surface-dock mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-2xl px-3 py-2 shadow-xl sm:gap-3 sm:px-3.5 sm:py-2.5">
           {/* Brand + Live Weather */}
-          <div className="flex items-center gap-3">
-            <Link href="/pulse" className="flex items-center gap-2.5">
-              <BrandLogo size={36} className="shadow-md shadow-amber-500/15" />
-              <div className="hidden sm:block">
-                <p className="text-xs font-extrabold tracking-tight text-[var(--text-primary)]">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <Link href="/pulse" className="flex min-w-0 items-center gap-2">
+              <BrandLogo size={34} className="shadow-md shadow-amber-500/15" />
+              <div className="min-w-0">
+                <p className="truncate text-xs font-extrabold tracking-tight text-[var(--text-primary)]">
                   {userName}&apos;s Universe
                 </p>
-                <p className="text-[10px] text-[var(--text-muted)]">
+                <p className="truncate text-[10px] text-[var(--text-muted)]">
+                  {weather ? `${weather.temperatureC}°C · ` : ""}
                   {locationLabel}
                 </p>
               </div>
@@ -243,7 +247,7 @@ export function AppShell({
               type="button"
               onClick={cycleTheme}
               title={`Theme: ${theme} (click to switch)`}
-              className="surface-elevated rounded-xl p-2 text-[var(--text-secondary)] transition hover:text-amber-400"
+              className="surface-elevated hidden rounded-xl p-2 text-[var(--text-secondary)] transition hover:text-amber-400 md:inline-flex"
             >
               <ThemeIcon className="h-3.5 w-3.5" />
             </button>
@@ -252,7 +256,7 @@ export function AppShell({
               href="/settings"
               title="Settings"
               className={cn(
-                "surface-elevated rounded-xl p-2 transition",
+                "surface-elevated hidden rounded-xl p-2 transition md:inline-flex",
                 pathname === "/settings"
                   ? "text-amber-400"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -265,7 +269,7 @@ export function AppShell({
               type="button"
               onClick={handleSignOut}
               title="Sign Out"
-              className="surface-elevated rounded-xl p-2 text-[var(--text-secondary)] transition hover:text-rose-400"
+              className="surface-elevated hidden rounded-xl p-2 text-[var(--text-secondary)] transition hover:text-rose-400 md:inline-flex"
             >
               <LogOut className="h-3.5 w-3.5" />
             </button>
@@ -274,7 +278,7 @@ export function AppShell({
       </div>
 
       {/* Full-Width Spatial Workspace */}
-      <main className="animate-fade-up mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6">
+      <main className="animate-fade-up mx-auto w-full min-w-0 max-w-7xl overflow-x-clip px-3.5 pt-4 sm:px-6 sm:pt-6">
         {children}
       </main>
 
@@ -288,9 +292,11 @@ export function AppShell({
         <Mic className="h-5 w-5" />
       </button>
 
-      {/* Mobile Bottom Tab Bar */}
-      <nav className="surface-dock safe-bottom fixed inset-x-2 bottom-2 z-40 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl p-1.5 shadow-2xl md:hidden">
-        {NAV_ITEMS.map((item) => {
+      {/* Mobile 5-Slot Bottom Dock + More Apps Drawer */}
+      <nav className="surface-dock safe-bottom fixed inset-x-2 bottom-2 z-40 grid grid-cols-5 gap-1 rounded-2xl p-1.5 shadow-2xl md:hidden">
+        {NAV_ITEMS.filter((it) =>
+          ["/pulse", "/vaults", "/jobs", "/studio"].includes(it.href)
+        ).map((item) => {
           const Icon = item.icon;
           const active =
             pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -298,19 +304,116 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
+              onClick={() => setMobileMenuOpen(false)}
               className={cn(
-                "flex min-w-[60px] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] font-semibold transition",
+                "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition",
                 active
                   ? "bg-amber-400 text-zinc-950 shadow-sm"
                   : "text-[var(--text-secondary)]"
               )}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-4 w-4" />
               <span className="truncate">{item.label}</span>
             </Link>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          className={cn(
+            "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition",
+            mobileMenuOpen
+              ? "bg-amber-400 text-zinc-950 shadow-sm"
+              : "text-[var(--text-secondary)]"
+          )}
+        >
+          <LayoutGrid className="h-4 w-4" />
+          <span>More</span>
+        </button>
       </nav>
+
+      {/* Mobile More Apps & Controls Sheet */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-black/75 backdrop-blur-sm md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="surface-card safe-bottom w-full rounded-t-3xl p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-amber-400">
+                All Universe Apps &amp; Controls
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="rounded-lg p-1.5 text-[var(--text-muted)]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              {NAV_ITEMS.filter((it) =>
+                ["/ai", "/tech", "/watchlist", "/journey", "/graph"].includes(
+                  it.href
+                )
+              ).map((item) => {
+                const Icon = item.icon;
+                const active =
+                  pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className={cn(
+                      "surface-elevated flex flex-col items-center gap-1.5 rounded-2xl p-3 text-xs font-semibold transition",
+                      active
+                        ? "border-amber-400 text-amber-400"
+                        : "text-[var(--text-primary)]"
+                    )}
+                  >
+                    <Icon className="h-4 w-4 text-amber-400" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+
+              <Link
+                href="/settings"
+                onClick={() => setMobileMenuOpen(false)}
+                className="surface-elevated flex flex-col items-center gap-1.5 rounded-2xl p-3 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                <Settings className="h-4 w-4 text-sky-400" />
+                <span>Settings</span>
+              </Link>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-4">
+              <button
+                type="button"
+                onClick={cycleTheme}
+                className="surface-elevated flex items-center justify-center gap-2 rounded-2xl py-3 text-xs font-semibold text-[var(--text-primary)]"
+              >
+                <ThemeIcon className="h-4 w-4 text-amber-400" />
+                Theme: {theme}
+              </button>
+              <button
+                type="button"
+                onClick={handleSignOut}
+                className="surface-elevated flex items-center justify-center gap-2 rounded-2xl py-3 text-xs font-semibold text-rose-400"
+              >
+                <LogOut className="h-4 w-4" />
+                Sign Out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <CommandPalette
         open={cmdOpen}
