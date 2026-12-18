@@ -57,31 +57,57 @@ function deterministicParseVoice(transcript: string): z.infer<typeof ParsedVoice
   }> = [];
 
   const spendRegex =
-    /(?:spent|paid|bought|expense|saved|invested)\s*(?:rs\.?|inr|₹)?\s*(\d{1,7})(?:\s*(?:on|for|in)\s+([a-z0-9\s-]{2,30}))?/gi;
+    /(?:(?:spent|paid|bought|expense|saved|invested)\s*(?:rs\.?|inr|₹)?\s*|(?:rs\.?|inr|₹)\s*)(\d{1,7})(?:\s*(?:on|for|in|to|at)\s+([a-z0-9\s-]{2,30})|\s+([a-z][a-z0-9\s-]{1,28}))?/gi;
   let m: RegExpExecArray | null;
   while ((m = spendRegex.exec(clean)) !== null) {
     const amount = Number(m[1]);
     if (!Number.isFinite(amount) || amount <= 0) continue;
     const rawPhrase = m[0].toLowerCase();
-    const label = (m[2] || "Quick entry").trim().replace(/\s+/g, " ");
+    const label = (m[2] || m[3] || "Quick entry").trim().replace(/\s+/g, " ");
     const isSaving = /saved|invested/.test(rawPhrase);
     const cat = isSaving
       ? "investment"
-      : /food|lunch|dinner|breakfast|coffee|tea|kaja|snack/.test(label)
+      : /food|lunch|dinner|breakfast|coffee|tea|kaja|snack|zomato|swiggy/.test(label)
         ? "food"
-        : /metro|bus|cab|uber|auto|petrol|fuel|train|flight/.test(label)
+        : /metro|bus|cab|uber|auto|petrol|fuel|train|flight|rapido/.test(label)
           ? "travel"
-          : /bill|recharge|wifi|rent|electric/.test(label)
+          : /bill|recharge|wifi|rent|electric|airtel|jio/.test(label)
             ? "bills"
-            : /gym|med|doctor|protein/.test(label)
+            : /gym|med|doctor|protein|pharmacy/.test(label)
               ? "health"
-              : "other";
+              : /amazon|flipkart|myntra|clothes|shop/.test(label)
+                ? "shopping"
+                : "other";
     expenses.push({
       title: label.charAt(0).toUpperCase() + label.slice(1),
       amount,
       category: cat,
       entryType: isSaving ? "saving" : "expense",
     });
+  }
+
+  // Fallback for ultra-short "120 tea" or "250 coffee" when no keyword was typed
+  if (expenses.length === 0 && !weightMatch && !stepsMatch && !waterMatch) {
+    const bareMatch = /^\s*(\d{1,6})\s+([a-z][a-z0-9\s-]{1,30})\s*$/i.exec(clean);
+    if (bareMatch) {
+      const amount = Number(bareMatch[1]);
+      const label = bareMatch[2].trim();
+      const cat = /food|lunch|dinner|breakfast|coffee|tea|kaja|snack|zomato|swiggy/i.test(label)
+        ? "food"
+        : /metro|bus|cab|uber|auto|petrol|fuel|train|rapido/i.test(label)
+          ? "travel"
+          : /bill|recharge|wifi|rent|electric|airtel|jio/i.test(label)
+            ? "bills"
+            : /gym|med|doctor|protein/i.test(label)
+              ? "health"
+              : "other";
+      expenses.push({
+        title: label.charAt(0).toUpperCase() + label.slice(1),
+        amount,
+        category: cat,
+        entryType: "expense",
+      });
+    }
   }
 
   const isLearning = /learn|studied|practiced|playwright|jmeter|k6|ai|rag|qa/i.test(

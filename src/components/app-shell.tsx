@@ -20,7 +20,6 @@ import {
   SunMedium,
   Moon,
   Flame,
-  CloudSun,
   Download,
   Mic,
   LayoutGrid,
@@ -196,10 +195,10 @@ export function AppShell({
       {/* Floating Top OS Dock */}
       <div className="sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3">
         <header className="surface-dock mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-2xl px-3 py-2 shadow-xl sm:gap-3 sm:px-3.5 sm:py-2.5">
-          {/* Brand + Live Weather */}
-          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <Link href="/pulse" className="flex min-w-0 items-center gap-2">
-              <BrandLogo size={34} className="shadow-md shadow-amber-500/15" />
+          {/* Brand + Live Location/Temp Subtitle */}
+          <div className="flex shrink-0 items-center gap-2">
+            <Link href="/pulse" className="flex items-center gap-2">
+              <BrandLogo size={34} className="shrink-0 shadow-md shadow-amber-500/15" />
               <div className="min-w-0">
                 <p className="truncate text-xs font-extrabold tracking-tight text-[var(--text-primary)]">
                   {userName}&apos;s Universe
@@ -210,20 +209,10 @@ export function AppShell({
                 </p>
               </div>
             </Link>
-
-            {weather && (
-              <div className="surface-elevated hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] lg:flex">
-                <CloudSun className="h-3.5 w-3.5 text-amber-400" />
-                <span className="font-bold text-[var(--text-primary)]">
-                  {weather.temperatureC}°C
-                </span>
-                <span>{weather.condition}</span>
-              </div>
-            )}
           </div>
 
           {/* Center Navigation Pills */}
-          <nav className="hidden items-center gap-1 rounded-xl p-0.5 md:flex">
+          <nav className="hidden min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto rounded-xl p-0.5 md:flex">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const active =
@@ -237,7 +226,7 @@ export function AppShell({
                     if (pathname !== item.href) setNavigatingTo(item.href);
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition",
+                    "inline-flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition lg:px-3",
                     active
                       ? "bg-amber-400 text-zinc-950 shadow-sm"
                       : "text-[var(--text-secondary)] hover:bg-white/5 hover:text-[var(--text-primary)]"
@@ -251,7 +240,7 @@ export function AppShell({
           </nav>
 
           {/* Right Utilities */}
-          <div className="flex items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
             {installEvent && (
               <button
                 type="button"

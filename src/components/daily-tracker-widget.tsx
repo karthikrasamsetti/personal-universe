@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   Scale,
   Wallet,
@@ -77,13 +78,27 @@ export function DailyTrackerWidget({
     numericWeights.length > 0 ? numericWeights[numericWeights.length - 1].val : null;
   const targetNum = Number(targetWeightKg) || 72;
 
-  const currentMonthPrefix = new Date().toISOString().slice(0, 7);
+  const nowRef = new Date();
+  const todayDateKey = nowRef.toISOString().slice(0, 10);
+  const currentMonthPrefix = todayDateKey.slice(0, 7);
+  const daysInMonth = new Date(
+    nowRef.getFullYear(),
+    nowRef.getMonth() + 1,
+    0
+  ).getDate();
+  const daysLeft = Math.max(1, daysInMonth - nowRef.getDate() + 1);
+  const todaySpent = expenses
+    .filter((e) => e.entryType === "expense" && e.logDate === todayDateKey)
+    .reduce((acc, e) => acc + e.amount, 0);
   const monthlySpent = expenses
     .filter(
       (e) =>
         e.entryType === "expense" && e.logDate.startsWith(currentMonthPrefix)
     )
     .reduce((acc, e) => acc + e.amount, 0);
+  const safeDailyLimit = Math.round(
+    Math.max(0, monthlyBudget - monthlySpent) / daysLeft
+  );
   const monthlySaved = expenses
     .filter(
       (e) => e.entryType === "saving" && e.logDate.startsWith(currentMonthPrefix)
@@ -434,6 +449,18 @@ export function DailyTrackerWidget({
                   width: `${Math.min(100, Math.round((monthlySpent / Math.max(1, monthlyBudget)) * 100))}%`,
                 }}
               />
+            </div>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <span className="text-[var(--text-secondary)]">
+                Today: <strong className="text-amber-400">₹{todaySpent.toLocaleString("en-IN")}</strong> · Safe Limit:{" "}
+                <strong className="text-emerald-400">₹{safeDailyLimit.toLocaleString("en-IN")}/day</strong>
+              </span>
+              <Link
+                href="/quick?tab=spend"
+                className="font-bold text-sky-400 hover:underline"
+              >
+                Mini Popup →
+              </Link>
             </div>
             {monthlySaved > 0 && (
               <p className="mt-1.5 text-[10px] font-semibold text-emerald-400">

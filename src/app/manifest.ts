@@ -24,12 +24,28 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
       },
     ],
+    share_target: {
+      action: "/quick",
+      method: "GET",
+      params: {
+        title: "title",
+        text: "text",
+        url: "url",
+      },
+    },
     shortcuts: [
       {
-        name: "Speak Your Day",
-        short_name: "Voice Log",
-        description: "Voice log weight, expenses, or learnings",
-        url: "/pulse?capture=voice",
+        name: "Quick Spend & Note",
+        short_name: "Quick Log",
+        description: "Instant 1-tap Spend ₹, Daily Note, or Voice Check-in",
+        url: "/quick?tab=spend",
+        icons: [{ src: "/images/icon-192.png", sizes: "192x192" }],
+      },
+      {
+        name: "Quick Daily Note",
+        short_name: "Daily Note",
+        description: "Append a quick note or learning to today's Daily Stream",
+        url: "/quick?tab=note",
         icons: [{ src: "/images/icon-192.png", sizes: "192x192" }],
       },
       {

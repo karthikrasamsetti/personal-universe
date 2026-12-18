@@ -19,6 +19,18 @@ const PrefsSchema = z.object({
   resetAiQuota: z.boolean().optional(),
   targetWeightKg: z.string().optional(),
   monthlyBudget: z.number().int().min(100).max(10000000).optional(),
+  categoryBudgets: z.record(z.string(), z.number().int().min(0)).optional(),
+  recurringBills: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        title: z.string().min(1),
+        amount: z.number().int().positive(),
+        category: z.string().default("bills"),
+        entryType: z.enum(["expense", "saving"]).default("expense"),
+      })
+    )
+    .optional(),
   regenerateWebhookSecret: z.boolean().optional(),
 });
 
@@ -68,6 +80,10 @@ export async function PATCH(request: Request) {
     parsed.targetWeightKg?.trim() || existing?.targetWeightKg || "72";
   const nextMonthlyBudget =
     parsed.monthlyBudget ?? existing?.monthlyBudget ?? 25000;
+  const nextCategoryBudgets =
+    parsed.categoryBudgets ?? existing?.categoryBudgets ?? null;
+  const nextRecurringBills =
+    parsed.recurringBills ?? existing?.recurringBills ?? null;
   const nextWebhookSecret = parsed.regenerateWebhookSecret
     ? `pu_${crypto.randomUUID().replace(/-/g, "")}`
     : existing?.webhookSecret || `pu_${crypto.randomUUID().replace(/-/g, "")}`;
@@ -93,6 +109,8 @@ export async function PATCH(request: Request) {
       aiQuotaDate: todayKey,
       targetWeightKg: nextTargetWeightKg,
       monthlyBudget: nextMonthlyBudget,
+      categoryBudgets: nextCategoryBudgets,
+      recurringBills: nextRecurringBills,
       webhookSecret: nextWebhookSecret,
       updatedAt: new Date(),
     })
@@ -116,6 +134,8 @@ export async function PATCH(request: Request) {
         aiQuotaDate: todayKey,
         targetWeightKg: nextTargetWeightKg,
         monthlyBudget: nextMonthlyBudget,
+        categoryBudgets: nextCategoryBudgets,
+        recurringBills: nextRecurringBills,
         webhookSecret: nextWebhookSecret,
         updatedAt: new Date(),
       },

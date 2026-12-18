@@ -706,19 +706,111 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
           </p>
           <ul className="list-disc space-y-1 pl-4">
             <li>
-              <strong>Built-in (Zero Extra Apps):</strong> Install Personal
-              Universe from Chrome → go to Nothing OS{" "}
-              <em>Settings → Special functions → Gestures → Press power button twice</em>{" "}
-              → choose <strong>Universe</strong> (or long-press app icon for{" "}
-              <em>Speak Your Day</em>).
+              <strong>Instant Mini Popup (No Dashboard Wait):</strong> In{" "}
+              <em>Tap, Tap</em> or Nothing OS power shortcut, point to{" "}
+              <code>https://personal-universe-beryl.vercel.app/quick</code>{" "}
+              for a <code>&lt;250ms</code> Spend ₹ / Daily Note card, OR share from GPay/Chrome straight to <strong>Universe</strong>.
             </li>
             <li>
-              <strong>True Double-Tap Back Glass:</strong> Install{" "}
-              <em>Tap, Tap</em> (open-source Android back-tap app) → set Action to{" "}
-              <em>Launch URL / App</em> →{" "}
-              <code>https://personal-universe-beryl.vercel.app/pulse?capture=voice</code>.
+              <strong>True Floating Dialog Over ANY App:</strong> Install{" "}
+              <em>HTTP Shortcuts</em> (free open-source Android app), generate a webhook token below, click <strong>Download Popup Preset</strong>, and bind it to Double-Tap Back (<em>Tap, Tap</em>). Double-tapping back pops a floating Android dialog without opening Chrome.
             </li>
           </ul>
+          <div className="flex flex-wrap gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => {
+                if (!webhookSecret) {
+                  toast.info("Click Generate Token below first!");
+                  return;
+                }
+                const origin = window.location.origin;
+                const payload = {
+                  version: 72,
+                  categories: [
+                    {
+                      id: "universe-quick-cat",
+                      name: "Personal Universe",
+                      shortcuts: [
+                        {
+                          id: "pu-spend-popup",
+                          name: "Quick Spend ₹ Popup",
+                          method: "POST",
+                          url: `${origin}/api/capture/external`,
+                          headers: [
+                            { key: "Authorization", value: `Bearer ${webhookSecret}` },
+                            { key: "Content-Type", value: "application/json" },
+                          ],
+                          bodyContent: '{"transcript":"{pu_spend_var}"}',
+                          requestBodyType: "custom_text",
+                        },
+                        {
+                          id: "pu-note-popup",
+                          name: "Quick Daily Note Popup",
+                          method: "POST",
+                          url: `${origin}/api/capture/external`,
+                          headers: [
+                            { key: "Authorization", value: `Bearer ${webhookSecret}` },
+                            { key: "Content-Type", value: "application/json" },
+                          ],
+                          bodyContent: '{"transcript":"{pu_note_var}"}',
+                          requestBodyType: "custom_text",
+                        },
+                      ],
+                    },
+                  ],
+                  variables: [
+                    {
+                      id: "pu_spend_var",
+                      key: "pu_spend_var",
+                      type: "text",
+                      title: "Spend ₹ & Item (e.g. 120 tea)",
+                      askForEachTime: true,
+                    },
+                    {
+                      id: "pu_note_var",
+                      key: "pu_note_var",
+                      type: "text",
+                      title: "Daily Note / QA Learning",
+                      askForEachTime: true,
+                    },
+                  ],
+                };
+                const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                  type: "application/json",
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "nothing-universe-http-shortcuts.json";
+                a.click();
+                URL.revokeObjectURL(url);
+                toast.success("Downloaded HTTP Shortcuts popup preset!");
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3 py-1.5 text-[11px] font-bold text-zinc-950"
+            >
+              <Download className="h-3.5 w-3.5" /> Download Floating Popup Preset (.json)
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await fetch("/api/notifications/digest", {
+                  method: "POST",
+                });
+                const data = await res.json();
+                if (res.ok) {
+                  toast.success(
+                    `Night Digest sent to ${data.sent ?? 0} device(s) · Today: ₹${data.todaySpent ?? 0}`
+                  );
+                } else {
+                  toast.error("Failed to trigger digest push");
+                }
+              }}
+              className="surface-card inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-semibold text-emerald-400"
+            >
+              <Bell className="h-3.5 w-3.5" /> Send Night Budget &amp; Notes Digest Push
+            </button>
+          </div>
         </div>
 
         <div className="surface-elevated space-y-3 rounded-2xl p-4 text-xs">

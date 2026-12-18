@@ -375,33 +375,33 @@ export function JourneyClient({
       </div>
 
       {/* Clean Top View Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <button
             type="button"
             onClick={() => setSectionTab("portfolio")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition",
+              "inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold transition sm:px-4",
               sectionTab === "portfolio"
                 ? "border-amber-400 bg-amber-400 text-zinc-950"
                 : "surface-elevated text-[var(--text-secondary)]"
             )}
           >
-            <Briefcase className="h-3.5 w-3.5" />
-            Portfolio, GitHub &amp; Apps ({portfolio.apps.length})
+            <Briefcase className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Portfolio ({portfolio.apps.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setSectionTab("timeline")}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-bold transition",
+              "inline-flex items-center justify-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold transition sm:px-4",
               sectionTab === "timeline"
                 ? "border-amber-400 bg-amber-400 text-zinc-950"
                 : "surface-elevated text-[var(--text-secondary)]"
             )}
           >
-            <Route className="h-3.5 w-3.5" />
-            Journey Timeline ({entries.length})
+            <Route className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">Timeline ({entries.length})</span>
           </button>
         </div>
 
@@ -426,13 +426,13 @@ export function JourneyClient({
       {sectionTab === "portfolio" && (
         <div className="space-y-6">
           {/* Owner Portfolio Bio + Links Card */}
-          <section className="surface-card rounded-3xl p-5 sm:p-6">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex min-w-0 flex-1 items-start gap-4">
+          <section className="surface-card min-w-0 rounded-3xl p-4 sm:p-6">
+            <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+              <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
                 <img
                   src={github?.avatarUrl || "https://karthikrasamsetti.github.io/me.png"}
                   alt={displayName}
-                  className="h-16 w-16 shrink-0 rounded-2xl border border-amber-400/30 object-cover"
+                  className="h-14 w-14 shrink-0 rounded-2xl border border-amber-400/30 object-cover sm:h-16 sm:w-16"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -443,7 +443,7 @@ export function JourneyClient({
                       {portfolio.isPublicPortfolio ? "Public /portfolio ON" : "Private"}
                     </span>
                   </div>
-                  <p className="mt-0.5 text-xs font-semibold text-amber-400">
+                  <p className="mt-1 text-xs font-semibold leading-snug text-amber-400">
                     {portfolio.headline}
                   </p>
                   <p className="mt-2 text-xs leading-relaxed text-[var(--text-secondary)]">
@@ -452,7 +452,7 @@ export function JourneyClient({
                 </div>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex shrink-0 flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => setEditPortfolioOpen(true)}

@@ -411,10 +411,10 @@ export function PulseClient({
   return (
     <div className="space-y-6">
       {/* Top Editorial Bento Header */}
-      <section className="grid gap-4 lg:grid-cols-12">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="surface-card relative min-w-0 overflow-hidden rounded-3xl p-4 sm:p-6 lg:col-span-8">
-          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-            <div>
+          <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-start">
+            <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-400">
                   <MapPin className="h-3 w-3" />
@@ -437,7 +437,7 @@ export function PulseClient({
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <button
                 type="button"
                 onClick={handleDetectLocation}
@@ -642,7 +642,7 @@ export function PulseClient({
       )}
 
       {/* Asymmetric 12-Col Body: News & AI Briefing (8) + Habits & Queue (4) */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left 8 Cols: AI Briefing + Live News */}
         <div className="min-w-0 space-y-6 lg:col-span-8">
           {/* AI Briefing */}

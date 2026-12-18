@@ -474,3 +474,28 @@ export async function getCachedPortfolioShowcase() {
     entries,
   };
 }
+
+export async function getCachedQuickData() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag(CACHE_TAGS.pulse, CACHE_TAGS.preferences, CACHE_TAGS.posts);
+
+  const db = getDb();
+  const [prefs, expenses] = await Promise.all([
+    getCachedPreferences(),
+    db
+      .select()
+      .from(expenseLogs)
+      .orderBy(desc(expenseLogs.logDate), desc(expenseLogs.createdAt))
+      .limit(50),
+  ]);
+
+  return {
+    monthlyBudget: prefs?.monthlyBudget ?? 25000,
+    targetWeightKg: prefs?.targetWeightKg ?? "72",
+    themeMode: prefs?.themeMode ?? "obsidian",
+    categoryBudgets: prefs?.categoryBudgets ?? {},
+    recurringBills: prefs?.recurringBills ?? [],
+    expenses,
+  };
+}

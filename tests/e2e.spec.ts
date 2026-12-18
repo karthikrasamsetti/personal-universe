@@ -22,7 +22,7 @@ test.describe("Personal Universe Security & Core Contract", () => {
   test("private workspace routes redirect unauthenticated users to /sign-in", async ({
     request,
   }) => {
-    for (const route of ["/pulse", "/vaults", "/jobs", "/studio", "/ai", "/settings"]) {
+    for (const route of ["/pulse", "/quick", "/vaults", "/jobs", "/studio", "/ai", "/settings"]) {
       const res = await request.get(route, { maxRedirects: 0 });
       expect([302, 303, 307, 308]).toContain(res.status());
       const location = res.headers()["location"] ?? "";
@@ -46,6 +46,9 @@ test.describe("Personal Universe Security & Core Contract", () => {
       const res = await request.get(apiPath);
       expect(res.status()).toBe(401);
     }
+
+    const digestRes = await request.post("/api/notifications/digest");
+    expect(digestRes.status()).toBe(401);
 
     const extCapture = await request.post("/api/capture/external", {
       data: { transcript: "weight 74kg" },

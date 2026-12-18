@@ -26,6 +26,7 @@ const CreatePostSchema = z.object({
   imageUrl: z.string().default(""),
   linkedVaultId: z.string().nullable().optional(),
   generateTeachingOutline: z.boolean().default(false),
+  dailyStream: z.boolean().default(false),
 });
 
 const TeachingOutlineSchema = z.object({
@@ -68,6 +69,51 @@ export async function POST(request: Request) {
     const body = await request.json();
     const parsed = CreatePostSchema.parse(body);
     const db = getDb();
+
+    if (parsed.dailyStream) {
+      const now = new Date();
+      const dateKey = now.toISOString().slice(0, 10);
+      const timeLabel = now.toLocaleTimeString("en-IN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Kolkata",
+      });
+      const streamId = `daily-stream-${dateKey}`;
+      const line = `- **${timeLabel}** — ${parsed.content.trim()}`;
+
+      const [existingStream] = await db
+        .select()
+        .from(notesPosts)
+        .where(eq(notesPosts.id, streamId))
+        .limit(1);
+
+      const nextContent = existingStream
+        ? `${existingStream.content}\n${line}`
+        : line;
+
+      const [saved] = await db
+        .insert(notesPosts)
+        .values({
+          id: streamId,
+          title: `Daily Quick Stream · ${dateKey}`,
+          content: nextContent,
+          postType: "note",
+          tags: ["daily-stream", dateKey],
+          aiSummary: `Rapid mobile & daily check-in notes for ${dateKey}.`,
+          isPinned: false,
+        })
+        .onConflictDoUpdate({
+          target: notesPosts.id,
+          set: {
+            content: nextContent,
+            updatedAt: new Date(),
+          },
+        })
+        .returning();
+
+      invalidateCacheTags(CACHE_TAGS.posts, CACHE_TAGS.pulse, CACHE_TAGS.graph);
+      return NextResponse.json({ post: saved }, { status: 201 });
+    }
 
     let tags = parsed.tags;
     let aiSummary = "";

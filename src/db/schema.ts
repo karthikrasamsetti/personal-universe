@@ -243,6 +243,14 @@ export type PortfolioProfile = {
   achievements: string[];
 };
 
+export type RecurringBillItem = {
+  id: string;
+  title: string;
+  amount: number;
+  category: string;
+  entryType: "expense" | "saving";
+};
+
 export const userPreferences = pgTable("user_preferences", {
   id: text("id").primaryKey(), // "owner"
   displayName: text("display_name").notNull().default("Karthik"),
@@ -257,6 +265,8 @@ export const userPreferences = pgTable("user_preferences", {
   aiQuotaDate: text("ai_quota_date").notNull().default(""),
   targetWeightKg: text("target_weight_kg").notNull().default("72"),
   monthlyBudget: integer("monthly_budget").notNull().default(25000),
+  categoryBudgets: jsonb("category_budgets").$type<Record<string, number>>(),
+  recurringBills: jsonb("recurring_bills").$type<RecurringBillItem[]>(),
   webhookSecret: text("webhook_secret").notNull().default(""),
   vapidPublicKey: text("vapid_public_key").notNull().default(""),
   vapidPrivateKey: text("vapid_private_key").notNull().default(""),
