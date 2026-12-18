@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { countdownEvents } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const CountdownSchema = z.object({
   title: z.string().min(1),
@@ -49,6 +50,7 @@ export async function POST(request: Request) {
     })
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.pulse);
   return NextResponse.json({ event: created }, { status: 201 });
 }
 
@@ -66,5 +68,6 @@ export async function DELETE(request: Request) {
 
   const db = getDb();
   await db.delete(countdownEvents).where(eq(countdownEvents.id, id));
+  invalidateCacheTags(CACHE_TAGS.pulse);
   return NextResponse.json({ deleted: true });
 }

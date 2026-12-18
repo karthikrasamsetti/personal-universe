@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { expenseLogs, healthLogs } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { processVoiceSmartCapture } from "@/lib/tracker";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const HealthSchema = z.object({
   type: z.literal("health"),
@@ -87,6 +88,7 @@ export async function POST(request: Request) {
         note: parsed.data.note.trim(),
       })
       .returning();
+    invalidateCacheTags(CACHE_TAGS.pulse);
     return NextResponse.json({ health: created });
   }
 
@@ -103,10 +105,12 @@ export async function POST(request: Request) {
         note: parsed.data.note.trim(),
       })
       .returning();
+    invalidateCacheTags(CACHE_TAGS.pulse);
     return NextResponse.json({ expense: created });
   }
 
   const smartResult = await processVoiceSmartCapture(parsed.data.transcript);
+  invalidateCacheTags(CACHE_TAGS.pulse, CACHE_TAGS.posts);
   return NextResponse.json(smartResult);
 }
 
@@ -130,5 +134,6 @@ export async function DELETE(request: Request) {
     await db.delete(expenseLogs).where(eq(expenseLogs.id, id));
   }
 
+  invalidateCacheTags(CACHE_TAGS.pulse);
   return NextResponse.json({ deleted: true });
 }

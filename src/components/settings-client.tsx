@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Save,
   Check,
@@ -19,6 +20,9 @@ import {
   KeyRound,
   Scale,
   Wallet,
+  Activity,
+  RefreshCw,
+  Database,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AVAILABLE_MODELS } from "@/lib/ai-constants";
@@ -40,6 +44,7 @@ type Prefs = {
 };
 
 export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
+  const router = useRouter();
   const [displayName, setDisplayName] = useState(initialPrefs.displayName);
   const [defaultCity, setDefaultCity] = useState(initialPrefs.defaultCity);
   const [defaultRegion, setDefaultRegion] = useState(initialPrefs.defaultRegion);
@@ -68,6 +73,54 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
   const [saved, setSaved] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
   const [cloudUrl, setCloudUrl] = useState<string | null>(null);
+  const [healthTelemetry, setHealthTelemetry] = useState<{
+    ok: boolean;
+    database?: { status: string; latencyMs: number };
+    architecture?: {
+      framework: string;
+      cacheTags: string[];
+      schedule: string;
+      pushSubscriberCount: number;
+    };
+  } | null>(null);
+  const [revalidating, setRevalidating] = useState(false);
+
+  async function refreshTelemetry() {
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      if (res.ok) {
+        setHealthTelemetry(await res.json());
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (typeof window !== "undefined" && "Notification" in window) {
+        setNotifStatus(Notification.permission);
+      }
+      void refreshTelemetry();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  async function handleFlushCaches() {
+    setRevalidating(true);
+    try {
+      const res = await fetch("/api/cache/revalidate", { method: "POST" });
+      if (res.ok) {
+        toast.success("All Next.js cache tags invalidated & warmed!");
+        router.refresh();
+        await refreshTelemetry();
+      } else {
+        toast.error("Failed to revalidate caches");
+      }
+    } finally {
+      setRevalidating(false);
+    }
+  }
 
   async function handleCloudBackup() {
     setBackingUp(true);
@@ -680,6 +733,85 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
               </a>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* Software Architecture, Latency & Cache Telemetry */}
+      <section className="surface-card space-y-4 rounded-3xl p-4 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Activity className="h-4 w-4 text-emerald-400" />
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              System Architecture, Speed &amp; Cache Telemetry
+            </h2>
+          </div>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase",
+              healthTelemetry?.ok
+                ? "bg-emerald-500/15 text-emerald-400"
+                : "bg-amber-500/15 text-amber-400"
+            )}
+          >
+            {healthTelemetry?.ok
+              ? `DB ${healthTelemetry.database?.latencyMs ?? 0}ms · Online`
+              : "Checking..."}
+          </span>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="surface-elevated rounded-2xl p-3">
+            <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+              Neon Postgres Ping
+            </p>
+            <p className="mt-1 flex items-center gap-1.5 text-sm font-extrabold text-[var(--text-primary)]">
+              <Database className="h-3.5 w-3.5 text-sky-400" />
+              {healthTelemetry?.database ? `${healthTelemetry.database.latencyMs} ms` : "--"}
+            </p>
+          </div>
+          <div className="surface-elevated rounded-2xl p-3">
+            <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+              Active Cache Layers
+            </p>
+            <p className="mt-1 text-sm font-extrabold text-[var(--text-primary)]">
+              {healthTelemetry?.architecture?.cacheTags.length ?? 10} Next.js Tags
+            </p>
+          </div>
+          <div className="surface-elevated rounded-2xl p-3">
+            <p className="text-[10px] font-bold uppercase text-[var(--text-muted)]">
+              Web Push Devices
+            </p>
+            <p className="mt-1 text-sm font-extrabold text-[var(--text-primary)]">
+              {healthTelemetry?.architecture?.pushSubscriberCount ?? 0} Registered
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={revalidating}
+            onClick={handleFlushCaches}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-zinc-950 disabled:opacity-60"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", revalidating && "animate-spin")} />
+            {revalidating ? "Revalidating..." : "Flush & Warm Caches"}
+          </button>
+          <button
+            type="button"
+            onClick={refreshTelemetry}
+            className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)]"
+          >
+            Ping Health Check
+          </button>
+          <a
+            href="/api/export"
+            download="personal-universe-backup.json"
+            className="surface-elevated inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-sky-400"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export JSON Backup
+          </a>
         </div>
       </section>
     </div>

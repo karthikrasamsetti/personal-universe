@@ -4,6 +4,7 @@ import { getDb } from "@/db";
 import { notesPosts, techArticles } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { refreshTechNews } from "@/lib/tech-news";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 export async function GET() {
   const session = await getSessionOrNull();
@@ -54,10 +55,12 @@ export async function POST(request: Request) {
       })
       .returning();
 
+    invalidateCacheTags(CACHE_TAGS.posts, CACHE_TAGS.pulse, CACHE_TAGS.graph);
     return NextResponse.json({ post }, { status: 201 });
   }
 
   const result = await refreshTechNews();
+  invalidateCacheTags(CACHE_TAGS.tech);
   return NextResponse.json(result);
 }
 
@@ -80,5 +83,6 @@ export async function PATCH(request: Request) {
     .where(eq(techArticles.id, id))
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.tech);
   return NextResponse.json({ article: updated });
 }

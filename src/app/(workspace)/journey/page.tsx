@@ -1,26 +1,16 @@
 import { Suspense } from "react";
-import { desc } from "drizzle-orm";
-import { getDb } from "@/db";
-import { journeyEntries } from "@/db/schema";
-import { ensureInitialDataSeeded } from "@/lib/seed-data";
+import { getCachedJourneyEntries } from "@/lib/cached-data";
 import { JourneyClient } from "@/components/journey-client";
-import { PageSkeleton } from "@/components/page-skeleton";
+import { StreamSkeleton } from "@/components/page-skeleton";
 
 async function JourneyContent() {
-  await ensureInitialDataSeeded();
-  const db = getDb();
-
-  const entries = await db
-    .select()
-    .from(journeyEntries)
-    .orderBy(desc(journeyEntries.occurredAt), desc(journeyEntries.createdAt));
-
+  const entries = await getCachedJourneyEntries();
   return <JourneyClient initialEntries={entries} />;
 }
 
 export default function JourneyPage() {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<StreamSkeleton />}>
       <JourneyContent />
     </Suspense>
   );

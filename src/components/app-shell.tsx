@@ -25,6 +25,8 @@ import {
   Mic,
   LayoutGrid,
   X,
+  Minimize2,
+  Maximize2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -78,6 +80,8 @@ export function AppShell({
   const [cmdOpen, setCmdOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [simpleMode, setSimpleMode] = useState(false);
+  const [navigatingTo, setNavigatingTo] = useState<string | null>(null);
   const [installEvent, setInstallEvent] =
     useState<BeforeInstallPromptEvent | null>(null);
 
@@ -93,6 +97,11 @@ export function AppShell({
     }
 
     const timerId = window.setTimeout(() => {
+      const savedDensity = window.localStorage.getItem("universe-simple-ui");
+      if (savedDensity === "1") {
+        setSimpleMode(true);
+        document.documentElement.setAttribute("data-density", "simple");
+      }
       const params = new URLSearchParams(window.location.search);
       const cap = params.get("capture");
       if (cap === "voice" || cap === "quick") {
@@ -109,6 +118,26 @@ export function AppShell({
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    const clearId = window.setTimeout(() => setNavigatingTo(null), 0);
+    return () => window.clearTimeout(clearId);
+  }, [pathname]);
+
+  function toggleSimpleMode() {
+    setSimpleMode((prev) => {
+      const next = !prev;
+      document.documentElement.setAttribute(
+        "data-density",
+        next ? "simple" : "full"
+      );
+      window.localStorage.setItem("universe-simple-ui", next ? "1" : "0");
+      toast.success(
+        next ? "Simple Mode ON — minimal cards & fast scan" : "Full View restored"
+      );
+      return next;
+    });
+  }
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -145,6 +174,11 @@ export function AppShell({
 
   return (
     <div className="dot-canvas min-h-[100dvh] overflow-x-clip pb-28 md:pb-12">
+      {navigatingTo && navigatingTo !== pathname && (
+        <div className="fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden bg-amber-500/20">
+          <div className="animate-route-bar h-full w-1/2 bg-amber-400" />
+        </div>
+      )}
       {/* Floating Top OS Dock */}
       <div className="sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3">
         <header className="surface-dock mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-2xl px-3 py-2 shadow-xl sm:gap-3 sm:px-3.5 sm:py-2.5">
@@ -184,6 +218,10 @@ export function AppShell({
                 <Link
                   key={item.href}
                   href={item.href}
+                  prefetch={true}
+                  onClick={() => {
+                    if (pathname !== item.href) setNavigatingTo(item.href);
+                  }}
                   className={cn(
                     "inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition",
                     active
@@ -241,6 +279,24 @@ export function AppShell({
             >
               <Plus className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Capture</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleSimpleMode}
+              title={simpleMode ? "Simple Mode ON (click for Full View)" : "Switch to Simple Clean Mode"}
+              className={cn(
+                "surface-elevated hidden rounded-xl p-2 transition md:inline-flex",
+                simpleMode
+                  ? "border-amber-400/50 text-amber-400"
+                  : "text-[var(--text-secondary)] hover:text-amber-400"
+              )}
+            >
+              {simpleMode ? (
+                <Minimize2 className="h-3.5 w-3.5" />
+              ) : (
+                <Maximize2 className="h-3.5 w-3.5" />
+              )}
             </button>
 
             <button
@@ -304,7 +360,11 @@ export function AppShell({
             <Link
               key={item.href}
               href={item.href}
-              onClick={() => setMobileMenuOpen(false)}
+              prefetch={true}
+              onClick={() => {
+                setMobileMenuOpen(false);
+                if (pathname !== item.href) setNavigatingTo(item.href);
+              }}
               className={cn(
                 "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition",
                 active
@@ -369,7 +429,11 @@ export function AppShell({
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
+                    prefetch={true}
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      if (pathname !== item.href) setNavigatingTo(item.href);
+                    }}
                     className={cn(
                       "surface-elevated flex flex-col items-center gap-1.5 rounded-2xl p-3 text-xs font-semibold transition",
                       active
@@ -393,21 +457,36 @@ export function AppShell({
               </Link>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-2 border-t border-[var(--border-hairline)] pt-4">
+            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[var(--border-hairline)] pt-4">
+              <button
+                type="button"
+                onClick={toggleSimpleMode}
+                className={cn(
+                  "surface-elevated flex items-center justify-center gap-1.5 rounded-2xl py-3 text-[11px] font-semibold",
+                  simpleMode ? "border-amber-400 text-amber-400" : "text-[var(--text-primary)]"
+                )}
+              >
+                {simpleMode ? (
+                  <Minimize2 className="h-3.5 w-3.5 text-amber-400" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5 text-sky-400" />
+                )}
+                {simpleMode ? "Simple" : "Full UI"}
+              </button>
               <button
                 type="button"
                 onClick={cycleTheme}
-                className="surface-elevated flex items-center justify-center gap-2 rounded-2xl py-3 text-xs font-semibold text-[var(--text-primary)]"
+                className="surface-elevated flex items-center justify-center gap-1.5 rounded-2xl py-3 text-[11px] font-semibold text-[var(--text-primary)]"
               >
-                <ThemeIcon className="h-4 w-4 text-amber-400" />
-                Theme: {theme}
+                <ThemeIcon className="h-3.5 w-3.5 text-amber-400" />
+                {theme}
               </button>
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="surface-elevated flex items-center justify-center gap-2 rounded-2xl py-3 text-xs font-semibold text-rose-400"
+                className="surface-elevated flex items-center justify-center gap-1.5 rounded-2xl py-3 text-[11px] font-semibold text-rose-400"
               >
-                <LogOut className="h-4 w-4" />
+                <LogOut className="h-3.5 w-3.5" />
                 Sign Out
               </button>
             </div>

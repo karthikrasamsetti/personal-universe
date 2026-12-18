@@ -1,24 +1,16 @@
 import { Suspense } from "react";
-import { desc } from "drizzle-orm";
-import { getDb } from "@/db";
-import { techArticles } from "@/db/schema";
+import { getCachedTechArticles } from "@/lib/cached-data";
 import { TechRadarClient } from "@/components/tech-radar-client";
-import { PageSkeleton } from "@/components/page-skeleton";
+import { CardGridSkeleton } from "@/components/page-skeleton";
 
 async function TechContent() {
-  const db = getDb();
-  const articles = await db
-    .select()
-    .from(techArticles)
-    .orderBy(desc(techArticles.publishedAt))
-    .limit(60);
-
+  const articles = await getCachedTechArticles();
   return <TechRadarClient initialArticles={articles} />;
 }
 
 export default function TechPage() {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<CardGridSkeleton />}>
       <TechContent />
     </Suspense>
   );

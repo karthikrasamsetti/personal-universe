@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { userPreferences } from "@/db/schema";
 import { processVoiceSmartCapture } from "@/lib/tracker";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const ExternalPayloadSchema = z.object({
   transcript: z.string().min(2).max(3000),
@@ -39,5 +40,6 @@ export async function POST(request: Request) {
   }
 
   const result = await processVoiceSmartCapture(parsed.data.transcript);
+  invalidateCacheTags(CACHE_TAGS.pulse, CACHE_TAGS.posts);
   return NextResponse.json({ ok: true, ...result });
 }

@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { dailyHabits, habitLogs } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const CreateHabitSchema = z.object({
   title: z.string().min(1),
@@ -64,6 +65,7 @@ export async function POST(request: Request) {
     })
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.pulse);
   return NextResponse.json({ habit: created }, { status: 201 });
 }
 
@@ -97,6 +99,7 @@ export async function PATCH(request: Request) {
     })
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.pulse);
   return NextResponse.json({ log });
 }
 
@@ -114,5 +117,6 @@ export async function DELETE(request: Request) {
 
   const db = getDb();
   await db.delete(dailyHabits).where(eq(dailyHabits.id, id));
+  invalidateCacheTags(CACHE_TAGS.pulse);
   return NextResponse.json({ deleted: true });
 }

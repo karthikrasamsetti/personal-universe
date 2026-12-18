@@ -6,6 +6,7 @@ import { getDb } from "@/db";
 import { notesPosts, type TeachingOutline } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 import {
   FAST_MODEL,
   DEFAULT_CHAT_MODEL,
@@ -127,6 +128,7 @@ export async function POST(request: Request) {
       metadata: { postType: created.postType, tags: created.tags },
     });
 
+    invalidateCacheTags(CACHE_TAGS.posts, CACHE_TAGS.pulse, CACHE_TAGS.graph);
     return NextResponse.json({ post: created }, { status: 201 });
   } catch (err) {
     console.error("[Posts POST] Error:", err);
@@ -192,6 +194,7 @@ export async function PATCH(request: Request) {
       .where(eq(notesPosts.id, id))
       .returning();
 
+    invalidateCacheTags(CACHE_TAGS.posts, CACHE_TAGS.pulse, CACHE_TAGS.graph);
     return NextResponse.json({ post: updated, aiWarning: aiErrorHint });
   } catch (err) {
     console.error("[Posts PATCH] Error:", err);
@@ -213,5 +216,6 @@ export async function DELETE(request: Request) {
 
   const db = getDb();
   await db.delete(notesPosts).where(eq(notesPosts.id, id));
+  invalidateCacheTags(CACHE_TAGS.posts, CACHE_TAGS.pulse, CACHE_TAGS.graph);
   return NextResponse.json({ deleted: true });
 }

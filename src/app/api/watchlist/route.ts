@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { watchlistItems } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const CreateWatchlistSchema = z.object({
   title: z.string().min(1),
@@ -58,6 +59,7 @@ export async function POST(request: Request) {
     })
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.watchlist, CACHE_TAGS.pulse, CACHE_TAGS.graph);
   return NextResponse.json({ item: created }, { status: 201 });
 }
 
@@ -95,6 +97,7 @@ export async function PATCH(request: Request) {
     .where(eq(watchlistItems.id, id))
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.watchlist, CACHE_TAGS.pulse, CACHE_TAGS.graph);
   return NextResponse.json({ item: updated });
 }
 
@@ -112,5 +115,6 @@ export async function DELETE(request: Request) {
 
   const db = getDb();
   await db.delete(watchlistItems).where(eq(watchlistItems.id, id));
+  invalidateCacheTags(CACHE_TAGS.watchlist, CACHE_TAGS.pulse, CACHE_TAGS.graph);
   return NextResponse.json({ deleted: true });
 }

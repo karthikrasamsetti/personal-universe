@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { timelineEvents } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const UpdateMilestoneSchema = z.object({
   eventId: z.number().int().positive(),
@@ -55,6 +56,7 @@ export async function PATCH(
     .where(eq(timelineEvents.vaultId, id))
     .orderBy(asc(timelineEvents.sortOrder), asc(timelineEvents.id));
 
+  invalidateCacheTags(CACHE_TAGS.vaults, CACHE_TAGS.pulse);
   return NextResponse.json({ updated, timeline });
 }
 
@@ -86,6 +88,7 @@ export async function DELETE(
     .where(eq(timelineEvents.vaultId, id))
     .orderBy(asc(timelineEvents.sortOrder), asc(timelineEvents.id));
 
+  invalidateCacheTags(CACHE_TAGS.vaults, CACHE_TAGS.pulse);
   return NextResponse.json({ timeline });
 }
 
@@ -148,5 +151,6 @@ export async function POST(
     .where(eq(timelineEvents.vaultId, id))
     .orderBy(asc(timelineEvents.sortOrder), asc(timelineEvents.id));
 
+  invalidateCacheTags(CACHE_TAGS.vaults, CACHE_TAGS.pulse);
   return NextResponse.json({ timeline });
 }

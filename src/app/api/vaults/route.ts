@@ -7,6 +7,7 @@ import { getSessionOrNull } from "@/lib/session";
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import { upsertKnowledgeVector, generateStructuredVaultDraft, getAiSetupHint } from "@/lib/ai";
 import { slugify } from "@/lib/utils";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const CreateVaultSchema = z.object({
   aiPrompt: z.string().optional(),
@@ -194,6 +195,7 @@ export async function POST(request: Request) {
       metadata: { category: created.category, slug: created.slug },
     });
 
+    invalidateCacheTags(CACHE_TAGS.vaults, CACHE_TAGS.pulse, CACHE_TAGS.graph);
     return NextResponse.json({ vault: created }, { status: 201 });
   } catch (err) {
     console.error("[Vaults POST] Error:", err);

@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { interestVaults, newsItems, timelineEvents } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { upsertKnowledgeVector } from "@/lib/ai";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const UpdateVaultSchema = z.object({
   name: z.string().min(1).optional(),
@@ -158,6 +159,7 @@ export async function PATCH(
     metadata: { category: updated.category, slug: updated.slug },
   });
 
+  invalidateCacheTags(CACHE_TAGS.vaults, CACHE_TAGS.pulse, CACHE_TAGS.graph);
   return NextResponse.json({ vault: updated, timeline: allEvents });
 }
 
@@ -174,5 +176,6 @@ export async function DELETE(
   const db = getDb();
 
   await db.delete(interestVaults).where(eq(interestVaults.id, id));
+  invalidateCacheTags(CACHE_TAGS.vaults, CACHE_TAGS.pulse, CACHE_TAGS.graph);
   return NextResponse.json({ deleted: true });
 }

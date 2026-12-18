@@ -172,3 +172,20 @@ a,
   background: rgba(148, 163, 184, 0.24);
   border-radius: 9999px;
 }
+
+html[data-density="simple"] .simple-hide {
+  display: none !important;
+}
+
+@keyframes routeProgress {
+  0% {
+    transform: translateX(-60%);
+  }
+  100% {
+    transform: translateX(120%);
+  }
+}
+
+.animate-route-bar {
+  animation: routeProgress 0.9s ease-in-out infinite;
+}

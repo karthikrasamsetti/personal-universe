@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { jobListings } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { refreshLatestJobs } from "@/lib/jobs";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const CreateJobSchema = z.object({
   title: z.string().min(1),
@@ -44,6 +45,7 @@ export async function POST(request: Request) {
 
   if (body?.action === "sync") {
     const result = await refreshLatestJobs();
+    invalidateCacheTags(CACHE_TAGS.jobs);
     const db = getDb();
     const jobs = await db
       .select()
@@ -74,6 +76,7 @@ export async function POST(request: Request) {
     .onConflictDoNothing({ target: jobListings.url })
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.jobs);
   return NextResponse.json({ job: created }, { status: 201 });
 }
 
@@ -109,6 +112,7 @@ export async function PATCH(request: Request) {
     .where(eq(jobListings.id, id))
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.jobs);
   return NextResponse.json({ job: updated });
 }
 
@@ -126,5 +130,6 @@ export async function DELETE(request: Request) {
 
   const db = getDb();
   await db.delete(jobListings).where(eq(jobListings.id, id));
+  invalidateCacheTags(CACHE_TAGS.jobs);
   return NextResponse.json({ deleted: true });
 }

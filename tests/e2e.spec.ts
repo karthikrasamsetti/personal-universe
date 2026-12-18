@@ -62,4 +62,20 @@ test.describe("Personal Universe Security & Core Contract", () => {
     const html = await signIn.text();
     expect(html).toContain("Personal Universe");
   });
+
+  test("health endpoint reports database & cache architecture telemetry while cache revalidate requires auth", async ({
+    request,
+  }) => {
+    const health = await request.get("/api/health");
+    expect(health.status()).toBe(200);
+    const body = await health.json();
+    expect(body.ok).toBe(true);
+    expect(body.database.status).toBe("healthy");
+    expect(typeof body.database.latencyMs).toBe("number");
+    expect(Array.isArray(body.architecture.cacheTags)).toBe(true);
+    expect(body.architecture.cacheTags).toContain("pulse");
+
+    const revalidate = await request.post("/api/cache/revalidate");
+    expect(revalidate.status()).toBe(401);
+  });
 });

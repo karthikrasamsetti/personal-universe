@@ -8,6 +8,7 @@ import { refreshNewsForAllVaults } from "@/lib/rss";
 import { refreshLatestJobs } from "@/lib/jobs";
 import { refreshTechNews } from "@/lib/tech-news";
 import { sendPushNotificationToAll } from "@/lib/web-push";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 import {
   FAST_MODEL,
   consumeAiQuota,
@@ -171,6 +172,13 @@ Produce:
   } catch (err) {
     console.warn("[WebPush] Broadcast skipped:", err);
   }
+
+  invalidateCacheTags(
+    CACHE_TAGS.pulse,
+    CACHE_TAGS.jobs,
+    CACHE_TAGS.tech,
+    CACHE_TAGS.weather
+  );
 
   return {
     insertedCount,

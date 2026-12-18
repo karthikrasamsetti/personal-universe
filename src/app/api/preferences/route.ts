@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { userPreferences } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
 import { ensureInitialDataSeeded } from "@/lib/seed-data";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const PrefsSchema = z.object({
   displayName: z.string().min(1).optional(),
@@ -121,5 +122,6 @@ export async function PATCH(request: Request) {
     })
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.preferences, CACHE_TAGS.weather, CACHE_TAGS.pulse);
   return NextResponse.json({ preferences: updated });
 }

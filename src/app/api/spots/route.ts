@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { localSpots } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
+import { CACHE_TAGS, invalidateCacheTags } from "@/lib/cache-tags";
 
 const SpotSchema = z.object({
   name: z.string().min(1),
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
     })
     .returning();
 
+  invalidateCacheTags(CACHE_TAGS.vaults, CACHE_TAGS.pulse);
   return NextResponse.json({ spot: created }, { status: 201 });
 }
 
@@ -69,5 +71,6 @@ export async function DELETE(request: Request) {
 
   const db = getDb();
   await db.delete(localSpots).where(eq(localSpots.id, id));
+  invalidateCacheTags(CACHE_TAGS.vaults, CACHE_TAGS.pulse);
   return NextResponse.json({ deleted: true });
 }

@@ -950,11 +950,15 @@ export function PulseClient({
                         src={bgImg}
                         alt=""
                         aria-hidden="true"
+                        loading="lazy"
+                        decoding="async"
                         className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-xl"
                       />
                       <img
                         src={bgImg}
                         alt={item.title}
+                        loading="lazy"
+                        decoding="async"
                         onError={() =>
                           setBrokenUrls((b) => ({ ...b, [item.id]: true }))
                         }
@@ -1119,12 +1123,13 @@ export function PulseClient({
             )}
           </section>
 
-          {/* Watchlist Queue Spotlight */}
-          <ActivityHeatmap activeDates={activeDates} />
+          {/* Watchlist Queue Spotlight (hidden in Simple Mode) */}
+          <div className="simple-hide space-y-6">
+            <ActivityHeatmap activeDates={activeDates} />
 
-          <CountdownWidget initialEvents={initialCountdowns} />
+            <CountdownWidget initialEvents={initialCountdowns} />
 
-          <section className="surface-card rounded-3xl p-5">
+            <section className="surface-card rounded-3xl p-5">
             <div className="mb-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <BookmarkCheck className="h-4 w-4 text-sky-400" />
@@ -1162,6 +1167,7 @@ export function PulseClient({
               ))}
             </div>
           </section>
+          </div>
         </aside>
       </div>
     </div>
