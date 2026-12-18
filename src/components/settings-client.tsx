@@ -787,7 +787,8 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
               { name: "Calendar", url: "https://calendar.google.com" },
               { name: "Cricbuzz", url: "https://www.cricbuzz.com" },
               { name: "JioHotstar", url: "https://www.hotstar.com" },
-              { name: "LinkedIn", url: "https://www.linkedin.com/jobs" },
+              { name: "LinkedIn", url: "https://www.linkedin.com/in/karthik-rasamsetti" },
+              { name: "Portfolio", url: "https://karthikrasamsetti.github.io" },
               { name: "GitHub", url: "https://github.com/karthikrasamsetti" },
             ].map((app) => (
               <a
