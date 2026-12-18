@@ -142,21 +142,36 @@ async function fetchOgImageSafe(articleUrl: string): Promise<string> {
   }
   try {
     const res = await fetch(articleUrl, {
-      headers: { "User-Agent": "PersonalUniverseApp/1.0" },
-      signal: AbortSignal.timeout(2200),
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (compatible; PersonalUniverse/1.0; +https://vercel.com)",
+      },
+      signal: AbortSignal.timeout(2500),
     });
     if (!res.ok) return "";
-    const html = (await res.text()).slice(0, 32000);
-    const ogMatch =
-      /<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(
-        html
-      ) ??
-      /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image["']/i.exec(
-        html
-      );
-    const img = ogMatch?.[1]?.trim() ?? "";
-    if (/^https?:\/\//i.test(img) && !/logo|favicon|sprite/i.test(img)) {
-      return img;
+    const html = (await res.text()).slice(0, 64000);
+    const metaPatterns = [
+      /<meta[^>]+(?:property|name)=["']og:image(?::secure_url)?["'][^>]+content=["']([^"']+)["']/i,
+      /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image(?::secure_url)?["']/i,
+      /<meta[^>]+(?:property|name)=["']twitter:image(?::src)?["'][^>]+content=["']([^"']+)["']/i,
+      /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']twitter:image(?::src)?["']/i,
+    ];
+    for (const pattern of metaPatterns) {
+      const m = pattern.exec(html);
+      const rawImg = m?.[1]?.trim();
+      if (!rawImg) continue;
+      let resolved = rawImg;
+      if (rawImg.startsWith("/")) {
+        resolved = new URL(rawImg, articleUrl).toString();
+      }
+      if (
+        /^https?:\/\//i.test(resolved) &&
+        !/1x1|pixel|spacer|doubleclick|googlesyndication|favicon|sprite/i.test(
+          resolved
+        )
+      ) {
+        return resolved;
+      }
     }
     return "";
   } catch {
@@ -333,12 +348,15 @@ export async function refreshNewsForAllVaults(
       )
     );
 
+    const ogImages = await Promise.all(
+      filtered.map((item, i) =>
+        !item.imageUrl && i < 5 ? fetchOgImageSafe(item.url) : Promise.resolve("")
+      )
+    );
+
     for (let i = 0; i < filtered.length; i++) {
       const item = filtered[i];
-      let resolvedImg = item.imageUrl;
-      if (!resolvedImg && i < 3) {
-        resolvedImg = await fetchOgImageSafe(item.url);
-      }
+      let resolvedImg = item.imageUrl || ogImages[i] || "";
       if (!resolvedImg && fallbackPool.length > 0) {
         resolvedImg = fallbackPool[i % fallbackPool.length] ?? "";
       }

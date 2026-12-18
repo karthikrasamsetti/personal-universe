@@ -13,7 +13,7 @@ const PrefsSchema = z.object({
   defaultRegion: z.string().min(1).optional(),
   preferredModel: z.string().min(1).optional(),
   fastModel: z.string().min(1).optional(),
-  themeMode: z.enum(["obsidian", "daylight", "saffron"]).optional(),
+  themeMode: z.enum(["obsidian", "daylight", "saffron", "nothing"]).optional(),
   aiEnabled: z.boolean().optional(),
   aiDailyLimit: z.number().int().min(1).max(1000).optional(),
   resetAiQuota: z.boolean().optional(),

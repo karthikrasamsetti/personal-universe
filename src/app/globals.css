@@ -49,6 +49,27 @@
   color-scheme: dark;
 }
 
+[data-theme="nothing"] {
+  --bg-canvas: #040406;
+  --bg-card: #0d0d10;
+  --bg-elevated: #15151a;
+  --bg-dock: rgba(12, 12, 15, 0.9);
+  --text-primary: #ffffff;
+  --text-secondary: #b4b4be;
+  --text-muted: #72727e;
+  --border-hairline: rgba(255, 255, 255, 0.13);
+  --accent-main: #ef4444;
+  --accent-alt: #f59e0b;
+  --glow-top: rgba(239, 68, 68, 0.12);
+  --glow-side: rgba(255, 255, 255, 0.05);
+  color-scheme: dark;
+}
+
+[data-theme="nothing"] .dot-canvas {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
 @theme inline {
   --color-background: var(--bg-canvas);
   --color-foreground: var(--text-primary);

@@ -84,6 +84,7 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
     };
   } | null>(null);
   const [revalidating, setRevalidating] = useState(false);
+  const [autoAdaptTheme, setAutoAdaptTheme] = useState(false);
 
   async function refreshTelemetry() {
     try {
@@ -100,6 +101,11 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
     const t = window.setTimeout(() => {
       if (typeof window !== "undefined" && "Notification" in window) {
         setNotifStatus(Notification.permission);
+      }
+      if (typeof window !== "undefined") {
+        setAutoAdaptTheme(
+          window.localStorage.getItem("universe-auto-theme") === "1"
+        );
       }
       void refreshTelemetry();
     }, 0);
@@ -328,11 +334,12 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
             <Palette className="h-3.5 w-3.5 text-amber-400" />
             Visual Theme
           </label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
               { id: "obsidian", label: "Obsidian Ink" },
-              { id: "daylight", label: "Warm Daylight" },
+              { id: "nothing", label: "Nothing Dot" },
               { id: "saffron", label: "Saffron Cobalt" },
+              { id: "daylight", label: "Warm Daylight" },
             ].map((t) => (
               <button
                 key={t.id}
@@ -352,6 +359,29 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
               </button>
             ))}
           </div>
+          <label className="mt-3 flex cursor-pointer items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] px-3.5 py-2.5 text-xs">
+            <span className="font-medium text-[var(--text-secondary)]">
+              Auto-Adapt Theme Palette Daily (prevents UI fatigue)
+            </span>
+            <input
+              type="checkbox"
+              checked={autoAdaptTheme}
+              onChange={(e) => {
+                const next = e.target.checked;
+                setAutoAdaptTheme(next);
+                window.localStorage.setItem(
+                  "universe-auto-theme",
+                  next ? "1" : "0"
+                );
+                toast.success(
+                  next
+                    ? "Daily Auto-Adaptive palette enabled!"
+                    : "Manual theme locked."
+                );
+              }}
+              className="h-4 w-4 accent-amber-400"
+            />
+          </label>
         </div>
 
         <div>

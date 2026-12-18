@@ -49,7 +49,7 @@ const NAV_ITEMS = [
   { href: "/ai", label: "AI Lab", icon: BrainCircuit },
 ];
 
-const THEMES = ["obsidian", "daylight", "saffron"] as const;
+const THEMES = ["obsidian", "nothing", "saffron", "daylight"] as const;
 type ThemeMode = (typeof THEMES)[number];
 
 interface BeforeInstallPromptEvent extends Event {
@@ -97,6 +97,14 @@ export function AppShell({
     }
 
     const timerId = window.setTimeout(() => {
+      const autoAdapt = window.localStorage.getItem("universe-auto-theme") === "1";
+      if (autoAdapt) {
+        const adaptiveCycle: ThemeMode[] = ["obsidian", "nothing", "saffron"];
+        const daySeed = new Date().getDate() + (new Date().getHours() >= 18 ? 1 : 0);
+        const picked = adaptiveCycle[daySeed % adaptiveCycle.length];
+        setTheme(picked);
+        document.documentElement.setAttribute("data-theme", picked);
+      }
       const savedDensity = window.localStorage.getItem("universe-simple-ui");
       if (savedDensity === "1") {
         setSimpleMode(true);
@@ -170,7 +178,13 @@ export function AppShell({
   }
 
   const ThemeIcon =
-    theme === "daylight" ? SunMedium : theme === "saffron" ? Flame : Moon;
+    theme === "daylight"
+      ? SunMedium
+      : theme === "saffron"
+        ? Flame
+        : theme === "nothing"
+          ? Cpu
+          : Moon;
 
   return (
     <div className="dot-canvas min-h-[100dvh] overflow-x-clip pb-28 md:pb-12">

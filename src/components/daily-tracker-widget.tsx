@@ -214,6 +214,35 @@ export function DailyTrackerWidget({
       .join(" ");
   }
 
+  // Last 7 days daily ₹ spending bars + category breakdown
+  const todayRef = new Date();
+  const last7Days: Array<{ key: string; label: string; total: number }> = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(todayRef);
+    d.setDate(todayRef.getDate() - i);
+    const key = d.toISOString().slice(0, 10);
+    const label = d.toLocaleDateString("en-IN", { weekday: "narrow" });
+    const total = expenses
+      .filter((ex) => ex.entryType === "expense" && ex.logDate === key)
+      .reduce((sum, ex) => sum + ex.amount, 0);
+    last7Days.push({ key, label, total });
+  }
+  const maxDailySpend = Math.max(100, ...last7Days.map((d) => d.total));
+  const categoryTotals = Array.from(
+    expenses
+      .filter(
+        (ex) =>
+          ex.entryType === "expense" && ex.logDate.startsWith(currentMonthPrefix)
+      )
+      .reduce((map, ex) => {
+        map.set(ex.category, (map.get(ex.category) ?? 0) + ex.amount);
+        return map;
+      }, new Map<string, number>())
+      .entries()
+  )
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4);
+
   return (
     <section
       id="tracker"
@@ -411,6 +440,56 @@ export function DailyTrackerWidget({
                 Saved / Invested this month: ₹{monthlySaved.toLocaleString("en-IN")}
               </p>
             )}
+
+            {/* 7-Day Daily Spend Visual Bar Chart */}
+            <div className="mt-3 border-t border-white/10 pt-2.5">
+              <div className="mb-1.5 flex items-center justify-between text-[10px] text-[var(--text-muted)]">
+                <span>Last 7 Days Spend Trend</span>
+                <span>
+                  {Math.round((monthlySpent / Math.max(1, monthlyBudget)) * 100)}% of budget
+                </span>
+              </div>
+              <div className="flex h-12 items-end gap-1.5">
+                {last7Days.map((day) => {
+                  const pct = Math.max(
+                    day.total > 0 ? 14 : 6,
+                    Math.round((day.total / maxDailySpend) * 100)
+                  );
+                  return (
+                    <div
+                      key={day.key}
+                      title={`${day.key}: ₹${day.total.toLocaleString("en-IN")}`}
+                      className="flex flex-1 flex-col items-center gap-1"
+                    >
+                      <div className="flex h-8 w-full items-end rounded bg-black/25 p-0.5">
+                        <div
+                          className={cn(
+                            "w-full rounded-sm transition-all",
+                            day.total > 0 ? "bg-amber-400" : "bg-white/10"
+                          )}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[9px] text-[var(--text-muted)]">
+                        {day.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+              {categoryTotals.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {categoryTotals.map(([cat, total]) => (
+                    <span
+                      key={cat}
+                      className="rounded-full bg-black/25 px-2 py-0.5 text-[10px] text-[var(--text-secondary)]"
+                    >
+                      {cat}: ₹{total.toLocaleString("en-IN")}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
 
           <form onSubmit={handleAddExpense} className="space-y-2">
