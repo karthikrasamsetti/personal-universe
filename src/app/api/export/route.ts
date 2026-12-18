@@ -4,7 +4,9 @@ import { getDb } from "@/db";
 import {
   countdownEvents,
   dailyHabits,
+  expenseLogs,
   habitLogs,
+  healthLogs,
   interestVaults,
   jobListings,
   journeyEntries,
@@ -30,6 +32,8 @@ async function buildExportPayload(ownerEmail: string) {
     tech,
     countdowns,
     spots,
+    healthLogsList,
+    expenseLogsList,
   ] = await Promise.all([
     db.select().from(interestVaults),
     db.select().from(timelineEvents),
@@ -42,6 +46,8 @@ async function buildExportPayload(ownerEmail: string) {
     db.select().from(techArticles),
     db.select().from(countdownEvents),
     db.select().from(localSpots),
+    db.select().from(healthLogs),
+    db.select().from(expenseLogs),
   ]);
 
   return {
@@ -58,6 +64,8 @@ async function buildExportPayload(ownerEmail: string) {
     tech,
     countdowns,
     spots,
+    healthLogs: healthLogsList,
+    expenseLogs: expenseLogsList,
   };
 }
 

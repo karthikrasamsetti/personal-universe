@@ -25,6 +25,9 @@ import {
   Square,
   Clock,
   Send,
+  LayoutGrid,
+  List,
+  GalleryHorizontal,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CATEGORY_META, cn, formatRelativeDate } from "@/lib/utils";
@@ -36,6 +39,11 @@ import {
   CountdownWidget,
   type CountdownEvent,
 } from "@/components/countdown-widget";
+import {
+  DailyTrackerWidget,
+  type ExpenseLog,
+  type HealthLog,
+} from "@/components/daily-tracker-widget";
 
 type NewsItem = {
   id: string;
@@ -103,6 +111,10 @@ export function PulseClient({
   initialLogs,
   initialWatchlist,
   initialCountdowns,
+  initialHealth = [],
+  initialExpenses = [],
+  targetWeightKg = "72",
+  monthlyBudget = 25000,
   activeDates,
 }: {
   initialNews: NewsItem[];
@@ -116,6 +128,10 @@ export function PulseClient({
   initialLogs: HabitLog[];
   initialWatchlist: WatchItem[];
   initialCountdowns: CountdownEvent[];
+  initialHealth?: HealthLog[];
+  initialExpenses?: ExpenseLog[];
+  targetWeightKg?: string;
+  monthlyBudget?: number;
   activeDates: Array<{ date: string; count: number }>;
 }) {
   const [news, setNews] = useState<NewsItem[]>(initialNews);
@@ -123,6 +139,11 @@ export function PulseClient({
   const [location, setLocation] = useState(defaultLocation);
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [selectedSource, setSelectedSource] = useState("all");
+  const [viewMode, setViewMode] = useState<"magazine" | "ticker" | "gallery">(
+    "magazine"
+  );
+  const [timeMood, setTimeMood] = useState("Daily Mode");
+  const [brokenUrls, setBrokenUrls] = useState<Record<string, boolean>>({});
   const [refreshing, setRefreshing] = useState(false);
   const [aiWarning, setAiWarning] = useState<string | null>(null);
   const [speaking, setSpeaking] = useState(false);
@@ -162,8 +183,33 @@ export function PulseClient({
   const [dailyWinText, setDailyWinText] = useState("");
   const [savingWin, setSavingWin] = useState(false);
 
-  // Auto-sync on mount if latest news is > 8 hours old (keeps local dev fresh daily!)
+  // Adaptive UI time-of-day mood & saved layout + auto-fresh >8h check
   useEffect(() => {
+    const id = window.setTimeout(() => {
+      const hr = new Date().getHours();
+      setTimeMood(
+        hr >= 5 && hr < 11
+          ? "Morning Focus"
+          : hr >= 11 && hr < 17
+            ? "Deep Work"
+            : hr >= 17 && hr < 21
+              ? "Evening Recap"
+              : "Night Calm"
+      );
+      try {
+        const savedLayout = window.localStorage.getItem("pu_pulse_view");
+        if (
+          savedLayout === "magazine" ||
+          savedLayout === "ticker" ||
+          savedLayout === "gallery"
+        ) {
+          setViewMode(savedLayout);
+        }
+      } catch {
+        // ignore
+      }
+    }, 0);
+
     const newest = initialNews[0]?.publishedAt
       ? new Date(initialNews[0].publishedAt).getTime()
       : 0;
@@ -176,8 +222,39 @@ export function PulseClient({
     } catch {
       // ignore sessionStorage error
     }
+    return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  function switchViewMode(mode: "magazine" | "ticker" | "gallery") {
+    setViewMode(mode);
+    try {
+      window.localStorage.setItem("pu_pulse_view", mode);
+    } catch {
+      // ignore
+    }
+  }
+
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const vaultMap = new Map(vaultStrip.map((v) => [v.id, v]));
+
+  function resolveNewsMedia(item: NewsItem, index: number): string {
+    const rotated =
+      vaultStrip.length > 0
+        ? vaultStrip[(index * 3 + 1) % vaultStrip.length]
+        : undefined;
+    const rotatedImg = rotated?.coverUrl || rotated?.imageUrl || "/images/hero-universe.jpg";
+    if (brokenUrls[item.id]) return rotatedImg;
+    if (item.imageUrl && item.imageUrl.trim().length > 0) {
+      return item.imageUrl;
+    }
+    const matchedVault = item.vaultId ? vaultMap.get(item.vaultId) : undefined;
+    return matchedVault?.coverUrl || matchedVault?.imageUrl || rotatedImg;
+  }
+
+  const dayNumber = Number(todayKey.slice(-2)) || 1;
+  const spotlightVault =
+    vaultStrip.length > 0 ? vaultStrip[dayNumber % vaultStrip.length] : null;
 
   async function handleLogDailyWin(e: React.FormEvent) {
     e.preventDefault();
@@ -201,9 +278,6 @@ export function PulseClient({
       setSavingWin(false);
     }
   }
-
-  const todayKey = new Date().toISOString().slice(0, 10);
-  const vaultMap = new Map(vaultStrip.map((v) => [v.id, v]));
 
   const isCompletedToday = (habitId: string) =>
     logs.some(
@@ -348,7 +422,7 @@ export function PulseClient({
                 </span>
                 <span className="surface-elevated inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] text-[var(--text-secondary)]">
                   <Clock className="h-3 w-3 text-emerald-400" />
-                  Auto-Sync: 7 AM &amp; 7 PM IST
+                  {timeMood} · Auto-Sync 7 AM &amp; 7 PM IST
                 </span>
               </div>
               <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-4xl">
@@ -642,26 +716,56 @@ export function PulseClient({
             )}
           </section>
 
-          {/* Category & Trusted Source Filters */}
+          {/* Category & Trusted Source Filters + Adaptive Layout Switcher */}
           <div className="space-y-2">
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={cn(
-                    "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition",
-                    selectedCategory === cat
-                      ? "border-amber-400 bg-amber-400 text-zinc-950"
-                      : "surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  )}
-                >
-                  {cat === "all"
-                    ? `All (${news.length})`
-                    : CATEGORY_META[cat]?.label ?? cat}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-1 gap-2 overflow-x-auto pb-1">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={cn(
+                      "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold capitalize transition",
+                      selectedCategory === cat
+                        ? "border-amber-400 bg-amber-400 text-zinc-950"
+                        : "surface-elevated text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    )}
+                  >
+                    {cat === "all"
+                      ? `All (${news.length})`
+                      : CATEGORY_META[cat]?.label ?? cat}
+                  </button>
+                ))}
+              </div>
+              <div className="surface-elevated flex items-center gap-1 rounded-xl p-1">
+                {[
+                  { id: "magazine", icon: LayoutGrid, label: "Magazine" },
+                  { id: "ticker", icon: List, label: "Ticker" },
+                  { id: "gallery", icon: GalleryHorizontal, label: "Cards" },
+                ].map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        switchViewMode(m.id as "magazine" | "ticker" | "gallery")
+                      }
+                      title={m.label}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold transition",
+                        viewMode === m.id
+                          ? "bg-amber-400 text-zinc-950"
+                          : "text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                      )}
+                    >
+                      <Icon className="h-3 w-3" />
+                      <span className="hidden sm:inline">{m.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             {availableSources.length > 1 && (
@@ -700,28 +804,69 @@ export function PulseClient({
             )}
           </div>
 
+          {/* Daily Adaptive Spotlight */}
+          {spotlightVault && (
+            <Link
+              href={`/vaults/${spotlightVault.slug}`}
+              className="surface-card flex items-center justify-between gap-3 rounded-2xl border border-amber-400/20 px-4 py-3 transition hover:border-amber-400/50"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <img
+                  src={spotlightVault.imageUrl || spotlightVault.coverUrl}
+                  alt={spotlightVault.name}
+                  className="h-10 w-10 shrink-0 rounded-xl object-cover object-top"
+                />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                    Today&apos;s Vault Spotlight
+                  </p>
+                  <p className="truncate text-xs font-bold text-[var(--text-primary)]">
+                    Revisit {spotlightVault.name} — check history &amp; milestones
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-amber-400" />
+            </Link>
+          )}
+
           {/* Lead Story */}
-          {leadStory && (
+          {leadStory && viewMode !== "ticker" && (
             <a
               href={leadStory.url}
               target="_blank"
               rel="noopener noreferrer"
               className="surface-card card-interactive group grid overflow-hidden rounded-3xl sm:grid-cols-12"
             >
-              <div className="relative h-52 overflow-hidden sm:col-span-5 sm:h-auto">
-                <img
-                  src={
-                    (leadStory.vaultId && vaultMap.get(leadStory.vaultId)?.coverUrl) ||
-                    leadStory.imageUrl ||
-                    "/images/hero-universe.jpg"
-                  }
-                  alt={leadStory.title}
-                  className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
-                />
-                <span className="absolute left-3 top-3 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-bold uppercase text-zinc-950">
-                  Lead Story
-                </span>
-              </div>
+              {(() => {
+                const leadImg = resolveNewsMedia(leadStory, 0);
+                const isLocalPortrait = leadImg.startsWith("/images/");
+                return (
+                  <div className="relative aspect-video overflow-hidden bg-black/50 sm:col-span-5 sm:aspect-auto sm:min-h-[210px]">
+                    <img
+                      src={leadImg}
+                      alt=""
+                      aria-hidden="true"
+                      className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-xl"
+                    />
+                    <img
+                      src={leadImg}
+                      alt={leadStory.title}
+                      onError={() =>
+                        setBrokenUrls((b) => ({ ...b, [leadStory.id]: true }))
+                      }
+                      className={cn(
+                        "relative z-10 h-full w-full",
+                        isLocalPortrait
+                          ? "object-contain p-2"
+                          : "object-cover object-center"
+                      )}
+                    />
+                    <span className="absolute left-3 top-3 z-20 rounded-full bg-amber-400 px-2.5 py-0.5 text-[10px] font-bold uppercase text-zinc-950">
+                      Lead Story
+                    </span>
+                  </div>
+                );
+              })()}
               <div className="flex flex-col justify-between p-5 sm:col-span-7">
                 <div>
                   <p className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
@@ -747,62 +892,116 @@ export function PulseClient({
             </a>
           )}
 
-          {/* News Cards Grid */}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {remainingStories.slice(0, 12).map((item) => {
-              const meta = CATEGORY_META[item.category] ?? CATEGORY_META.custom;
-              const matchedVault = item.vaultId
-                ? vaultMap.get(item.vaultId)
-                : undefined;
-              const bgImg =
-                matchedVault?.coverUrl ||
-                item.imageUrl ||
-                "/images/hero-universe.jpg";
-
-              return (
-                <a
-                  key={item.id}
-                  href={item.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="surface-card card-interactive group flex flex-col overflow-hidden rounded-3xl"
-                >
-                  <div className="relative h-32 overflow-hidden">
-                    <img
-                      src={bgImg}
-                      alt={item.title}
-                      className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent" />
-                    <span
-                      className={cn(
-                        "absolute left-3 top-3 rounded-full border px-2.5 py-0.5 text-[10px] font-bold backdrop-blur",
-                        meta.badgeClass
-                      )}
-                    >
-                      {meta.label}
-                    </span>
-                  </div>
-                  <div className="flex flex-1 flex-col justify-between p-4">
-                    <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[var(--text-primary)] group-hover:text-amber-400">
-                      {item.title}
-                    </h3>
-                    <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
-                      <span className="truncate font-medium">{item.source}</span>
-                      <span className="inline-flex shrink-0 items-center gap-1">
-                        {formatRelativeDate(item.publishedAt)}
-                        <ExternalLink className="h-3 w-3" />
+          {/* Adaptive News Feed (Magazine / Gallery Cards / Compact Ticker) */}
+          {viewMode === "ticker" ? (
+            <div className="surface-card divide-y divide-[var(--border-hairline)] overflow-hidden rounded-3xl">
+              {filteredNews.slice(0, 18).map((item) => {
+                const meta = CATEGORY_META[item.category] ?? CATEGORY_META.custom;
+                return (
+                  <a
+                    key={item.id}
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-white/[0.03]"
+                  >
+                    <div className="min-w-0">
+                      <span
+                        className={cn(
+                          "mr-2 inline-block rounded-full border px-2 py-0.5 text-[9px] font-bold",
+                          meta.badgeClass
+                        )}
+                      >
+                        {meta.label}
+                      </span>
+                      <span className="text-xs font-semibold text-[var(--text-primary)]">
+                        {item.title}
                       </span>
                     </div>
-                  </div>
-                </a>
-              );
-            })}
-          </div>
+                    <span className="shrink-0 text-[10px] text-[var(--text-muted)]">
+                      {item.source} · {formatRelativeDate(item.publishedAt)}
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
+          ) : (
+            <div
+              className={cn(
+                "grid gap-4",
+                viewMode === "gallery" ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2"
+              )}
+            >
+              {remainingStories.slice(0, 12).map((item, idx) => {
+                const meta = CATEGORY_META[item.category] ?? CATEGORY_META.custom;
+                const bgImg = resolveNewsMedia(item, idx + 1);
+                const isLocalPortrait = bgImg.startsWith("/images/");
+
+                return (
+                  <a
+                    key={item.id}
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="surface-card card-interactive group flex flex-col overflow-hidden rounded-3xl"
+                  >
+                    <div className="relative aspect-video overflow-hidden bg-black/50">
+                      <img
+                        src={bgImg}
+                        alt=""
+                        aria-hidden="true"
+                        className="absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-xl"
+                      />
+                      <img
+                        src={bgImg}
+                        alt={item.title}
+                        onError={() =>
+                          setBrokenUrls((b) => ({ ...b, [item.id]: true }))
+                        }
+                        className={cn(
+                          "relative z-10 h-full w-full",
+                          isLocalPortrait
+                            ? "object-contain p-2"
+                            : "object-cover object-center"
+                        )}
+                      />
+                      <div className="absolute inset-0 z-10 bg-gradient-to-t from-black/65 via-transparent to-transparent" />
+                      <span
+                        className={cn(
+                          "absolute left-3 top-3 z-20 rounded-full border px-2.5 py-0.5 text-[10px] font-bold backdrop-blur",
+                          meta.badgeClass
+                        )}
+                      >
+                        {meta.label}
+                      </span>
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between p-4">
+                      <h3 className="line-clamp-2 text-sm font-bold leading-snug text-[var(--text-primary)] group-hover:text-amber-400">
+                        {item.title}
+                      </h3>
+                      <div className="mt-3 flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                        <span className="truncate font-medium">{item.source}</span>
+                        <span className="inline-flex shrink-0 items-center gap-1">
+                          {formatRelativeDate(item.publishedAt)}
+                          <ExternalLink className="h-3 w-3" />
+                        </span>
+                      </div>
+                    </div>
+                  </a>
+                );
+              })}
+            </div>
+          )}
         </div>
 
-        {/* Right 4 Cols: Daily Win + Daily Habits + Watchlist Spotlight */}
+        {/* Right 4 Cols: Voice/Weight/Budget + Daily Win + Daily Habits + Watchlist Spotlight */}
         <aside className="space-y-6 lg:col-span-4">
+          <DailyTrackerWidget
+            initialHealth={initialHealth}
+            initialExpenses={initialExpenses}
+            targetWeightKg={targetWeightKg}
+            monthlyBudget={monthlyBudget}
+          />
           {/* 1-Tap Daily Win & Learning Check-In */}
           <section className="surface-card rounded-3xl p-5">
             <h2 className="text-sm font-bold text-[var(--text-primary)]">

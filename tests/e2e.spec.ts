@@ -14,6 +14,9 @@ test.describe("Personal Universe Security & Core Contract", () => {
 
     const icon = await request.get("/icon.svg");
     expect(icon.status()).toBe(200);
+
+    const sw = await request.get("/sw.js");
+    expect(sw.status()).toBe(200);
   });
 
   test("private workspace routes redirect unauthenticated users to /sign-in", async ({
@@ -36,10 +39,16 @@ test.describe("Personal Universe Security & Core Contract", () => {
       "/api/posts",
       "/api/preferences",
       "/api/export",
+      "/api/tracker",
     ]) {
       const res = await request.get(apiPath);
       expect(res.status()).toBe(401);
     }
+
+    const extCapture = await request.post("/api/capture/external", {
+      data: { transcript: "weight 74kg" },
+    });
+    expect(extCapture.status()).toBe(401);
 
     const aiEval = await request.post("/api/ai/eval", {
       data: { prompt: "test" },

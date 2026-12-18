@@ -37,6 +37,9 @@ async function SettingsContent() {
               aiEnabled: true,
               aiDailyLimit: 40,
               aiRequestsToday: 0,
+              targetWeightKg: "72",
+              monthlyBudget: 25000,
+              webhookSecret: "",
             }
       }
     />

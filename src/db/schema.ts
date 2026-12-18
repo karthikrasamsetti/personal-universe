@@ -220,6 +220,9 @@ export const userPreferences = pgTable("user_preferences", {
   aiDailyLimit: integer("ai_daily_limit").notNull().default(40),
   aiRequestsToday: integer("ai_requests_today").notNull().default(0),
   aiQuotaDate: text("ai_quota_date").notNull().default(""),
+  targetWeightKg: text("target_weight_kg").notNull().default("72"),
+  monthlyBudget: integer("monthly_budget").notNull().default(25000),
+  webhookSecret: text("webhook_secret").notNull().default(""),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
@@ -304,5 +307,27 @@ export const localSpots = pgTable("local_spots", {
   notes: text("notes").notNull().default(""),
   rating: integer("rating").notNull().default(5),
   visited: boolean("visited").notNull().default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const healthLogs = pgTable("health_logs", {
+  id: text("id").primaryKey(),
+  logDate: text("log_date").notNull(), // YYYY-MM-DD
+  weightKg: text("weight_kg").notNull().default(""),
+  steps: integer("steps").notNull().default(0),
+  waterLiters: text("water_liters").notNull().default(""),
+  mood: integer("mood").notNull().default(4),
+  note: text("note").notNull().default(""),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const expenseLogs = pgTable("expense_logs", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  amount: integer("amount").notNull(),
+  category: text("category").notNull().default("food"), // food | travel | bills | shopping | health | investment | other
+  entryType: text("entry_type").notNull().default("expense"), // expense | saving
+  logDate: text("log_date").notNull(), // YYYY-MM-DD
+  note: text("note").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

@@ -5,7 +5,9 @@ import {
   countdownEvents,
   dailyBriefings,
   dailyHabits,
+  expenseLogs,
   habitLogs,
+  healthLogs,
   interestVaults,
   journeyEntries,
   newsItems,
@@ -33,6 +35,8 @@ async function PulseContent() {
     logs,
     watchlist,
     countdowns,
+    recentHealth,
+    recentExpenses,
   ] = await Promise.all([
     db.select().from(newsItems).orderBy(desc(newsItems.publishedAt)).limit(45),
     db
@@ -67,6 +71,16 @@ async function PulseContent() {
     db.select().from(habitLogs).orderBy(desc(habitLogs.logDate)).limit(150),
     db.select().from(watchlistItems).orderBy(desc(watchlistItems.createdAt)).limit(6),
     db.select().from(countdownEvents).orderBy(asc(countdownEvents.targetDate)),
+    db
+      .select()
+      .from(healthLogs)
+      .orderBy(desc(healthLogs.logDate), desc(healthLogs.createdAt))
+      .limit(30),
+    db
+      .select()
+      .from(expenseLogs)
+      .orderBy(desc(expenseLogs.logDate), desc(expenseLogs.createdAt))
+      .limit(40),
   ]);
 
   // Aggregate 30-day activity counts
@@ -111,6 +125,10 @@ async function PulseContent() {
       initialLogs={logs}
       initialWatchlist={watchlist}
       initialCountdowns={countdowns}
+      initialHealth={recentHealth}
+      initialExpenses={recentExpenses}
+      targetWeightKg={prefs?.targetWeightKg ?? "72"}
+      monthlyBudget={prefs?.monthlyBudget ?? 25000}
       activeDates={activeDates}
     />
   );

@@ -13,6 +13,12 @@ import {
   ExternalLink,
   Gauge,
   RotateCcw,
+  Bell,
+  Smartphone,
+  Copy,
+  KeyRound,
+  Scale,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AVAILABLE_MODELS } from "@/lib/ai-constants";
@@ -28,6 +34,9 @@ type Prefs = {
   aiEnabled?: boolean;
   aiDailyLimit?: number;
   aiRequestsToday?: number;
+  targetWeightKg?: string;
+  monthlyBudget?: number;
+  webhookSecret?: string;
 };
 
 export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
@@ -44,6 +53,17 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
   const [aiRequestsToday, setAiRequestsToday] = useState(
     initialPrefs.aiRequestsToday ?? 0
   );
+  const [targetWeightKg, setTargetWeightKg] = useState(
+    initialPrefs.targetWeightKg ?? "72"
+  );
+  const [monthlyBudget, setMonthlyBudget] = useState(
+    initialPrefs.monthlyBudget ?? 25000
+  );
+  const [webhookSecret, setWebhookSecret] = useState(
+    initialPrefs.webhookSecret ?? ""
+  );
+  const [showSecret, setShowSecret] = useState(false);
+  const [notifStatus, setNotifStatus] = useState("default");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
@@ -82,6 +102,8 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
           themeMode,
           aiEnabled,
           aiDailyLimit: Number(aiDailyLimit) || 40,
+          targetWeightKg: targetWeightKg.trim() || "72",
+          monthlyBudget: Number(monthlyBudget) || 25000,
         }),
       });
       document.documentElement.setAttribute("data-theme", themeMode);
@@ -101,6 +123,58 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
     if (res.ok) {
       setAiRequestsToday(0);
       toast.success("Today's AI usage counter reset!");
+    }
+  }
+
+  async function handleEnableNotifications() {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      toast.info("Notifications are not supported in this browser.");
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    setNotifStatus(perm);
+    if (perm === "granted") {
+      if ("serviceWorker" in navigator) {
+        const reg = await navigator.serviceWorker.ready;
+        await reg.showNotification("Personal Universe Alerts Enabled", {
+          body: "Your mobile quick-alerts & daily check-ins are ready on Nothing Phone (2a)!",
+          icon: "/images/icon-192.png",
+        });
+      }
+      toast.success("Mobile notifications enabled!");
+    } else {
+      toast.info("Notifications permission declined.");
+    }
+  }
+
+  async function handleSendTestNotification() {
+    if (typeof window === "undefined" || !("Notification" in window)) return;
+    if (Notification.permission !== "granted") {
+      await handleEnableNotifications();
+      return;
+    }
+    if ("serviceWorker" in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      await reg.showNotification("Daily Pulse & Habit Check-In", {
+        body: "Tap to speak your day (weight, spend ₹, or QA learning)!",
+        icon: "/images/icon-192.png",
+        data: { url: "/pulse?capture=voice" },
+      });
+      toast.success("Test notification sent!");
+    }
+  }
+
+  async function handleGenerateWebhookToken() {
+    const res = await fetch("/api/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ regenerateWebhookSecret: true }),
+    });
+    const data = await res.json();
+    if (res.ok && data.preferences?.webhookSecret) {
+      setWebhookSecret(data.preferences.webhookSecret);
+      setShowSecret(true);
+      toast.success("New secure Mobile Webhook token generated!");
     }
   }
 
@@ -223,6 +297,34 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
                 </option>
               ))}
             </select>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+              <Scale className="h-3.5 w-3.5 text-emerald-400" />
+              Target Weight Goal (kg)
+            </label>
+            <input
+              type="text"
+              value={targetWeightKg}
+              onChange={(e) => setTargetWeightKg(e.target.value)}
+              className="surface-elevated w-full rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
+            />
+          </div>
+          <div>
+            <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+              <Wallet className="h-3.5 w-3.5 text-amber-400" />
+              Monthly Budget Cap (₹)
+            </label>
+            <input
+              type="number"
+              min={500}
+              value={monthlyBudget}
+              onChange={(e) => setMonthlyBudget(Number(e.target.value))}
+              className="surface-elevated w-full rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
+            />
           </div>
         </div>
 
@@ -355,6 +457,155 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
           </div>
         )}
       </form>
+
+      {/* Mobile Notifications (Nothing Phone 2a / PWA) */}
+      <section className="surface-card space-y-4 rounded-3xl p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bell className="h-4 w-4 text-amber-400" />
+            <h2 className="text-base font-bold text-[var(--text-primary)]">
+              Mobile Push &amp; Daily Alerts
+            </h2>
+          </div>
+          <span className="surface-elevated rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-400">
+            Status: {notifStatus}
+          </span>
+        </div>
+        <p className="text-xs text-[var(--text-secondary)]">
+          Install this app via Chrome on your Nothing Phone (2a) to receive native
+          PWA notifications &amp; quick-launch into Voice Capture.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={handleEnableNotifications}
+            className="rounded-xl bg-amber-400 px-4 py-2 text-xs font-bold text-zinc-950"
+          >
+            Enable Mobile Notifications
+          </button>
+          <button
+            type="button"
+            onClick={handleSendTestNotification}
+            className="surface-elevated rounded-xl px-4 py-2 text-xs font-semibold text-emerald-400"
+          >
+            Send Test Notification
+          </button>
+        </div>
+      </section>
+
+      {/* Nothing Phone (2a) Gestures, Secure Mobile Webhook & Connected Apps */}
+      <section className="surface-card space-y-4 rounded-3xl p-6">
+        <div className="flex items-center gap-2">
+          <Smartphone className="h-4 w-4 text-sky-400" />
+          <h2 className="text-base font-bold text-[var(--text-primary)]">
+            Nothing Phone (2a) Gestures &amp; Connected Apps
+          </h2>
+        </div>
+
+        <div className="surface-elevated space-y-2 rounded-2xl p-4 text-xs text-[var(--text-secondary)]">
+          <p className="font-bold text-[var(--text-primary)]">
+            How to Launch with Double-Tap / Power Gesture on Nothing Phone (2a):
+          </p>
+          <ul className="list-disc space-y-1 pl-4">
+            <li>
+              <strong>Built-in (Zero Extra Apps):</strong> Install Personal
+              Universe from Chrome → go to Nothing OS{" "}
+              <em>Settings → Special functions → Gestures → Press power button twice</em>{" "}
+              → choose <strong>Universe</strong> (or long-press app icon for{" "}
+              <em>Speak Your Day</em>).
+            </li>
+            <li>
+              <strong>True Double-Tap Back Glass:</strong> Install{" "}
+              <em>Tap, Tap</em> (open-source Android back-tap app) → set Action to{" "}
+              <em>Launch URL / App</em> →{" "}
+              <code>https://personal-universe-beryl.vercel.app/pulse?capture=voice</code>.
+            </li>
+          </ul>
+        </div>
+
+        <div className="surface-elevated space-y-3 rounded-2xl p-4 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-bold text-amber-400">
+              <KeyRound className="h-3.5 w-3.5" />
+              Secure External Capture Webhook (Bearer Auth)
+            </span>
+            <button
+              type="button"
+              onClick={handleGenerateWebhookToken}
+              className="surface-card rounded-lg px-2.5 py-1 text-[11px] font-semibold text-sky-400"
+            >
+              {webhookSecret ? "Regenerate Token" : "Generate Token"}
+            </button>
+          </div>
+          {webhookSecret ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-black/30 px-3 py-2 font-mono text-[11px]">
+                <span className="truncate text-emerald-300">
+                  {showSecret ? webhookSecret : "pu_••••••••••••••••••••"}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowSecret((s) => !s)}
+                    className="text-amber-400 underline"
+                  >
+                    {showSecret ? "Hide" : "Reveal"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(webhookSecret);
+                      toast.success("Webhook token copied!");
+                    }}
+                    className="inline-flex items-center gap-1 text-sky-400"
+                  >
+                    <Copy className="h-3 w-3" /> Copy
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11px] text-[var(--text-muted)]">
+                POST JSON <code>{`{ "transcript": "weight 74kg, spent 120 tea" }`}</code>{" "}
+                to <code>/api/capture/external</code> with{" "}
+                <code>Authorization: Bearer &lt;token&gt;</code> from Tasker/Shortcuts.
+              </p>
+            </div>
+          ) : (
+            <p className="text-[11px] text-[var(--text-muted)]">
+              Click <strong>Generate Token</strong> to connect Android automation
+              apps securely.
+            </p>
+          )}
+        </div>
+
+        <div>
+          <p className="mb-2 text-xs font-bold text-[var(--text-primary)]">
+            Connected Daily Apps Quick Launcher
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { name: "YouTube", url: "https://m.youtube.com" },
+              { name: "Gmail", url: "https://mail.google.com" },
+              { name: "Google Keep", url: "https://keep.google.com" },
+              { name: "Calendar", url: "https://calendar.google.com" },
+              { name: "Cricbuzz", url: "https://www.cricbuzz.com" },
+              { name: "JioHotstar", url: "https://www.hotstar.com" },
+              { name: "LinkedIn", url: "https://www.linkedin.com/jobs" },
+              { name: "GitHub", url: "https://github.com/karthikrasamsetti" },
+            ].map((app) => (
+              <a
+                key={app.name}
+                href={app.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="surface-elevated flex items-center justify-between rounded-xl px-3 py-2 text-xs font-semibold text-[var(--text-primary)] hover:border-amber-400/50"
+              >
+                {app.name}
+                <ExternalLink className="h-3 w-3 text-[var(--text-muted)]" />
+              </a>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

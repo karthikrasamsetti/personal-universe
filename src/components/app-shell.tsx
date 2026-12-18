@@ -22,6 +22,7 @@ import {
   Flame,
   CloudSun,
   Download,
+  Mic,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -83,8 +84,23 @@ export function AppShell({
       setInstallEvent(e as BeforeInstallPromptEvent);
     }
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
-    return () =>
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+
+    const timerId = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search);
+      const cap = params.get("capture");
+      if (cap === "voice" || cap === "quick") {
+        setCaptureOpen(true);
+      }
+    }, 0);
+
+    return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.clearTimeout(timerId);
+    };
   }, []);
 
   useEffect(() => {
@@ -262,8 +278,18 @@ export function AppShell({
         {children}
       </main>
 
+      {/* Mobile Floating One-Thumb Voice Capture FAB */}
+      <button
+        type="button"
+        onClick={() => setCaptureOpen(true)}
+        aria-label="Speak or Capture Anything"
+        className="fixed bottom-20 right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-amber-400 text-zinc-950 shadow-2xl shadow-amber-500/35 transition active:scale-95 md:hidden"
+      >
+        <Mic className="h-5 w-5" />
+      </button>
+
       {/* Mobile Bottom Tab Bar */}
-      <nav className="surface-dock fixed inset-x-2 bottom-2 z-40 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl p-1.5 shadow-2xl md:hidden">
+      <nav className="surface-dock safe-bottom fixed inset-x-2 bottom-2 z-40 flex snap-x snap-mandatory gap-1 overflow-x-auto rounded-2xl p-1.5 shadow-2xl md:hidden">
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active =

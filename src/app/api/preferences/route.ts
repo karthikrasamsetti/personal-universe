@@ -16,6 +16,9 @@ const PrefsSchema = z.object({
   aiEnabled: z.boolean().optional(),
   aiDailyLimit: z.number().int().min(1).max(1000).optional(),
   resetAiQuota: z.boolean().optional(),
+  targetWeightKg: z.string().optional(),
+  monthlyBudget: z.number().int().min(100).max(10000000).optional(),
+  regenerateWebhookSecret: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -60,6 +63,14 @@ export async function PATCH(request: Request) {
       ? (existing?.aiRequestsToday ?? 0)
       : 0;
 
+  const nextTargetWeightKg =
+    parsed.targetWeightKg?.trim() || existing?.targetWeightKg || "72";
+  const nextMonthlyBudget =
+    parsed.monthlyBudget ?? existing?.monthlyBudget ?? 25000;
+  const nextWebhookSecret = parsed.regenerateWebhookSecret
+    ? `pu_${crypto.randomUUID().replace(/-/g, "")}`
+    : existing?.webhookSecret || `pu_${crypto.randomUUID().replace(/-/g, "")}`;
+
   const [updated] = await db
     .insert(userPreferences)
     .values({
@@ -79,6 +90,9 @@ export async function PATCH(request: Request) {
       aiDailyLimit: nextAiDailyLimit,
       aiRequestsToday: nextAiRequestsToday,
       aiQuotaDate: todayKey,
+      targetWeightKg: nextTargetWeightKg,
+      monthlyBudget: nextMonthlyBudget,
+      webhookSecret: nextWebhookSecret,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
@@ -99,6 +113,9 @@ export async function PATCH(request: Request) {
         aiDailyLimit: nextAiDailyLimit,
         aiRequestsToday: nextAiRequestsToday,
         aiQuotaDate: todayKey,
+        targetWeightKg: nextTargetWeightKg,
+        monthlyBudget: nextMonthlyBudget,
+        webhookSecret: nextWebhookSecret,
         updatedAt: new Date(),
       },
     })

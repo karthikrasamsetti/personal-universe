@@ -14,6 +14,7 @@ export type ParsedRssItem = {
   source: string;
   publishedAt: Date;
   summary: string;
+  imageUrl: string;
 };
 
 type TrustedFeed = {
@@ -89,6 +90,80 @@ function stripHtml(html: string): string {
     .trim();
 }
 
+function extractRssImage(
+  item: Record<string, unknown>,
+  rawHtmlDesc: string
+): string {
+  const candidates: Array<unknown> = [];
+
+  const mediaContent = item["media:content"];
+  if (Array.isArray(mediaContent)) {
+    for (const m of mediaContent) {
+      candidates.push((m as Record<string, unknown>)?.["@_url"]);
+    }
+  } else if (mediaContent && typeof mediaContent === "object") {
+    candidates.push((mediaContent as Record<string, unknown>)["@_url"]);
+  }
+
+  const mediaThumb = item["media:thumbnail"];
+  if (Array.isArray(mediaThumb)) {
+    for (const m of mediaThumb) {
+      candidates.push((m as Record<string, unknown>)?.["@_url"]);
+    }
+  } else if (mediaThumb && typeof mediaThumb === "object") {
+    candidates.push((mediaThumb as Record<string, unknown>)["@_url"]);
+  }
+
+  const enclosure = item.enclosure;
+  if (enclosure && typeof enclosure === "object") {
+    const enc = enclosure as Record<string, unknown>;
+    const type = String(enc["@_type"] ?? "");
+    const url = String(enc["@_url"] ?? "");
+    if (type.startsWith("image/") || /\.(jpe?g|png|webp|avif)/i.test(url)) {
+      candidates.push(url);
+    }
+  }
+
+  const imgMatch = /<img[^>]+src=["']([^"']+)["']/i.exec(rawHtmlDesc);
+  if (imgMatch?.[1]) candidates.push(imgMatch[1]);
+
+  for (const raw of candidates) {
+    const url = typeof raw === "string" ? raw.trim() : "";
+    if (!url || !/^https?:\/\//i.test(url)) continue;
+    if (/1x1|pixel|spacer|doubleclick|googlesyndication/i.test(url)) continue;
+    return url;
+  }
+  return "";
+}
+
+async function fetchOgImageSafe(articleUrl: string): Promise<string> {
+  if (!articleUrl || articleUrl.includes("news.google.com/rss/articles")) {
+    return "";
+  }
+  try {
+    const res = await fetch(articleUrl, {
+      headers: { "User-Agent": "PersonalUniverseApp/1.0" },
+      signal: AbortSignal.timeout(2200),
+    });
+    if (!res.ok) return "";
+    const html = (await res.text()).slice(0, 32000);
+    const ogMatch =
+      /<meta[^>]+(?:property|name)=["']og:image["'][^>]+content=["']([^"']+)["']/i.exec(
+        html
+      ) ??
+      /<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']og:image["']/i.exec(
+        html
+      );
+    const img = ogMatch?.[1]?.trim() ?? "";
+    if (/^https?:\/\//i.test(img) && !/logo|favicon|sprite/i.test(img)) {
+      return img;
+    }
+    return "";
+  } catch {
+    return "";
+  }
+}
+
 export async function fetchRssFeed(
   feedUrl: string,
   fallbackSource: string,
@@ -157,6 +232,7 @@ export async function fetchRssFeed(
           source: sourceName,
           publishedAt: Number.isNaN(pubDate.getTime()) ? new Date() : pubDate,
           summary: stripHtml(descText).slice(0, 280),
+          imageUrl: extractRssImage(item, descText),
         };
       })
       .filter((x) => Boolean(x.url));
@@ -201,7 +277,19 @@ export async function refreshNewsForAllVaults(
           ? locationQuery
           : vault.newsQuery;
       const items = await fetchGoogleNewsRss(query, 4);
-      for (const item of items) {
+      const galleryPool = (vault.metadata?.gallery ?? [])
+        .map((g) => g.url)
+        .filter(Boolean);
+      const fallbackPool = Array.from(
+        new Set([vault.coverUrl, vault.imageUrl, ...galleryPool].filter(Boolean))
+      );
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const fallbackImg =
+          fallbackPool[i % Math.max(1, fallbackPool.length)] ?? "";
+        const resolvedImg = item.imageUrl || fallbackImg;
+
         const res = await db
           .insert(newsItems)
           .values({
@@ -211,7 +299,7 @@ export async function refreshNewsForAllVaults(
             title: item.title,
             source: item.source,
             url: item.url,
-            imageUrl: vault.coverUrl || vault.imageUrl,
+            imageUrl: resolvedImg,
             summary: item.summary,
             publishedAt: item.publishedAt,
             fetchedAt: new Date(),
@@ -232,7 +320,29 @@ export async function refreshNewsForAllVaults(
       : items.slice(0, 5);
 
     const matchedVault = categoryVaultMap.get(feed.category);
-    for (const item of filtered) {
+    const galleryPool = (matchedVault?.metadata?.gallery ?? [])
+      .map((g) => g.url)
+      .filter(Boolean);
+    const fallbackPool = Array.from(
+      new Set(
+        [
+          matchedVault?.coverUrl,
+          matchedVault?.imageUrl,
+          ...galleryPool,
+        ].filter(Boolean) as string[]
+      )
+    );
+
+    for (let i = 0; i < filtered.length; i++) {
+      const item = filtered[i];
+      let resolvedImg = item.imageUrl;
+      if (!resolvedImg && i < 3) {
+        resolvedImg = await fetchOgImageSafe(item.url);
+      }
+      if (!resolvedImg && fallbackPool.length > 0) {
+        resolvedImg = fallbackPool[i % fallbackPool.length] ?? "";
+      }
+
       const res = await db
         .insert(newsItems)
         .values({
@@ -242,7 +352,7 @@ export async function refreshNewsForAllVaults(
           title: item.title,
           source: item.source,
           url: item.url,
-          imageUrl: matchedVault?.coverUrl || matchedVault?.imageUrl || "",
+          imageUrl: resolvedImg,
           summary: item.summary,
           publishedAt: item.publishedAt,
           fetchedAt: new Date(),
