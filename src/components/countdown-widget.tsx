@@ -21,6 +21,20 @@ function getDaysLeft(dateStr: string): string {
   return `${diff}d left`;
 }
 
+function formatDateOffset(daysAhead: number): string {
+  const target = new Date();
+  target.setDate(target.getDate() + daysAhead);
+  return target.toISOString().slice(0, 10);
+}
+
+const COUNTDOWN_PRESETS = [
+  { title: "Team India Cricket Series", category: "cricket", daysAhead: 7 },
+  { title: "Mumbai Indians IPL Matchday", category: "cricket", daysAhead: 14 },
+  { title: "Pro Kabaddi League Fixture", category: "kabaddi", daysAhead: 10 },
+  { title: "FC Barcelona Matchday", category: "football", daysAhead: 4 },
+  { title: "Pawan Kalyan Theatrical Event", category: "tollywood", daysAhead: 30 },
+];
+
 export function CountdownWidget({
   initialEvents,
 }: {
@@ -31,6 +45,28 @@ export function CountdownWidget({
   const [title, setTitle] = useState("");
   const [targetDate, setTargetDate] = useState("2027-01-15");
   const [category, setCategory] = useState("tollywood");
+
+  async function handleQuickPreset(preset: {
+    title: string;
+    category: string;
+    daysAhead: number;
+  }) {
+    const dt = formatDateOffset(preset.daysAhead);
+    const res = await fetch("/api/countdowns", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: preset.title,
+        targetDate: dt,
+        category: preset.category,
+      }),
+    });
+    const data = await res.json();
+    if (data.event) {
+      setEvents([...events, data.event]);
+      toast.success(`Added countdown: ${preset.title}`);
+    }
+  }
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -76,6 +112,18 @@ export function CountdownWidget({
 
       {adding && (
         <form onSubmit={handleAdd} className="mb-3 space-y-2">
+          <div className="flex flex-wrap gap-1 pb-1">
+            {COUNTDOWN_PRESETS.map((p) => (
+              <button
+                key={p.title}
+                type="button"
+                onClick={() => handleQuickPreset(p)}
+                className="surface-elevated rounded-full px-2.5 py-0.5 text-[10px] font-semibold text-amber-400 hover:border-amber-400/50"
+              >
+                + {p.title}
+              </button>
+            ))}
+          </div>
           <input
             type="text"
             required

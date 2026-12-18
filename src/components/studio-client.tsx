@@ -22,6 +22,7 @@ import {
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
 import { QaSnippetsDrawer } from "@/components/qa-snippets-drawer";
+import { AiEvalDrawer } from "@/components/ai-eval-drawer";
 import { ImageUploader } from "@/components/image-uploader";
 import { VoiceMicButton } from "@/components/voice-mic-button";
 import { MarkdownView } from "@/components/markdown-view";
@@ -222,6 +223,13 @@ export function StudioClient({
               setTitle(snippetTitle);
               setContent(snippetBody);
               setPostType("teaching");
+            }}
+          />
+          <AiEvalDrawer
+            onSaveToStudio={(evalTitle, evalBody) => {
+              setTitle(evalTitle);
+              setContent(evalBody);
+              setPostType("learning");
             }}
           />
           <button

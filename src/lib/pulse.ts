@@ -7,7 +7,12 @@ import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import { refreshNewsForAllVaults } from "@/lib/rss";
 import { refreshLatestJobs } from "@/lib/jobs";
 import { refreshTechNews } from "@/lib/tech-news";
-import { FAST_MODEL, getAiSetupHint, resolveLanguageModel } from "@/lib/ai";
+import {
+  FAST_MODEL,
+  consumeAiQuota,
+  getAiSetupHint,
+  resolveLanguageModel,
+} from "@/lib/ai";
 
 const BriefingSchema = z.object({
   headline: z.string(),
@@ -60,6 +65,10 @@ export async function runDailyPulseRefresh(overrideLocation?: string) {
 
   if (recentNews.length > 0) {
     try {
+      const quota = await consumeAiQuota();
+      if (!quota.allowed) {
+        throw new Error(quota.reason ?? "AI quota paused");
+      }
       const newsDigestInput = recentNews
         .map(
           (n, idx) =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   RefreshCw,
@@ -23,6 +23,8 @@ import {
   Trophy,
   Volume2,
   Square,
+  Clock,
+  Send,
 } from "lucide-react";
 import { toast } from "sonner";
 import { CATEGORY_META, cn, formatRelativeDate } from "@/lib/utils";
@@ -157,6 +159,48 @@ export function PulseClient({
   const [logs, setLogs] = useState<HabitLog[]>(initialLogs);
   const [newHabitTitle, setNewHabitTitle] = useState("");
   const [addingHabit, setAddingHabit] = useState(false);
+  const [dailyWinText, setDailyWinText] = useState("");
+  const [savingWin, setSavingWin] = useState(false);
+
+  // Auto-sync on mount if latest news is > 8 hours old (keeps local dev fresh daily!)
+  useEffect(() => {
+    const newest = initialNews[0]?.publishedAt
+      ? new Date(initialNews[0].publishedAt).getTime()
+      : 0;
+    const isStale = !newest || Date.now() - newest > 8 * 3600_000;
+    try {
+      if (isStale && !window.sessionStorage.getItem("pu_auto_synced")) {
+        window.sessionStorage.setItem("pu_auto_synced", "1");
+        handleRefreshPulse();
+      }
+    } catch {
+      // ignore sessionStorage error
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleLogDailyWin(e: React.FormEvent) {
+    e.preventDefault();
+    if (!dailyWinText.trim()) return;
+    setSavingWin(true);
+    try {
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: `Daily Win · ${todayKey}`,
+          content: dailyWinText.trim(),
+          postType: "learning",
+        }),
+      });
+      if (res.ok) {
+        setDailyWinText("");
+        toast.success("Daily win logged to Studio & Heatmap!");
+      }
+    } finally {
+      setSavingWin(false);
+    }
+  }
 
   const todayKey = new Date().toISOString().slice(0, 10);
   const vaultMap = new Map(vaultStrip.map((v) => [v.id, v]));
@@ -297,9 +341,15 @@ export function PulseClient({
         <div className="surface-card relative overflow-hidden rounded-3xl p-6 lg:col-span-8">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
             <div>
-              <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-400">
-                <MapPin className="h-3 w-3" />
-                {location}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-amber-400/25 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-400">
+                  <MapPin className="h-3 w-3" />
+                  {location}
+                </span>
+                <span className="surface-elevated inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] text-[var(--text-secondary)]">
+                  <Clock className="h-3 w-3 text-emerald-400" />
+                  Auto-Sync: 7 AM &amp; 7 PM IST
+                </span>
               </div>
               <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[var(--text-primary)] sm:text-4xl">
                 Daily Pulse for{" "}
@@ -751,8 +801,34 @@ export function PulseClient({
           </div>
         </div>
 
-        {/* Right 4 Cols: Daily Habits + Watchlist Spotlight */}
+        {/* Right 4 Cols: Daily Win + Daily Habits + Watchlist Spotlight */}
         <aside className="space-y-6 lg:col-span-4">
+          {/* 1-Tap Daily Win & Learning Check-In */}
+          <section className="surface-card rounded-3xl p-5">
+            <h2 className="text-sm font-bold text-[var(--text-primary)]">
+              1-Tap Daily Win &amp; Learning
+            </h2>
+            <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">
+              What did you test, automate, ship, or learn today?
+            </p>
+            <form onSubmit={handleLogDailyWin} className="mt-3 flex gap-2">
+              <input
+                type="text"
+                value={dailyWinText}
+                onChange={(e) => setDailyWinText(e.target.value)}
+                placeholder="e.g. Built k6 spike test or read AI-QA notes..."
+                className="surface-elevated flex-1 rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={savingWin || !dailyWinText.trim()}
+                className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3 py-2 text-xs font-bold text-zinc-950 disabled:opacity-50"
+              >
+                <Send className="h-3 w-3" /> Log
+              </button>
+            </form>
+          </section>
+
           {/* Daily Rituals / Improvement Tracker */}
           <section className="surface-card rounded-3xl p-5">
             <div className="mb-3 flex items-center justify-between">

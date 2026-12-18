@@ -7,11 +7,12 @@ import {
   Loader2,
   MapPin,
   Cpu,
-  ShieldCheck,
   Palette,
   Download,
   CloudUpload,
   ExternalLink,
+  Gauge,
+  RotateCcw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { AVAILABLE_MODELS } from "@/lib/ai-constants";
@@ -24,6 +25,9 @@ type Prefs = {
   preferredModel: string;
   fastModel: string;
   themeMode: string;
+  aiEnabled?: boolean;
+  aiDailyLimit?: number;
+  aiRequestsToday?: number;
 };
 
 export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
@@ -35,6 +39,11 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
   );
   const [fastModel, setFastModel] = useState(initialPrefs.fastModel);
   const [themeMode, setThemeMode] = useState(initialPrefs.themeMode || "obsidian");
+  const [aiEnabled, setAiEnabled] = useState(initialPrefs.aiEnabled ?? true);
+  const [aiDailyLimit, setAiDailyLimit] = useState(initialPrefs.aiDailyLimit ?? 40);
+  const [aiRequestsToday, setAiRequestsToday] = useState(
+    initialPrefs.aiRequestsToday ?? 0
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
@@ -71,6 +80,8 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
           preferredModel,
           fastModel,
           themeMode,
+          aiEnabled,
+          aiDailyLimit: Number(aiDailyLimit) || 40,
         }),
       });
       document.documentElement.setAttribute("data-theme", themeMode);
@@ -78,6 +89,18 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
       toast.success("Preferences saved!");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleResetQuota() {
+    const res = await fetch("/api/preferences", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resetAiQuota: true }),
+    });
+    if (res.ok) {
+      setAiRequestsToday(0);
+      toast.success("Today's AI usage counter reset!");
     }
   }
 
@@ -203,16 +226,77 @@ export function SettingsClient({ initialPrefs }: { initialPrefs: Prefs }) {
           </div>
         </div>
 
-        <div className="surface-elevated rounded-2xl p-4 text-xs text-[var(--text-secondary)]">
-          <div className="flex items-center gap-2 font-semibold text-emerald-400">
-            <ShieldCheck className="h-4 w-4" />
-            AI Routing &amp; Free Google AI Studio
+        {/* AI Free Rate-Limit Guard */}
+        <div className="surface-elevated space-y-4 rounded-2xl p-4 text-xs text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold text-amber-400">
+              <Gauge className="h-4 w-4" />
+              AI Free-Tier Rate-Limit Control
+            </div>
+            <button
+              type="button"
+              onClick={() => setAiEnabled((v) => !v)}
+              className={cn(
+                "rounded-full px-3 py-1 text-[11px] font-bold transition",
+                aiEnabled
+                  ? "bg-emerald-500/20 text-emerald-300"
+                  : "bg-rose-500/20 text-rose-300"
+              )}
+            >
+              {aiEnabled ? "Live AI Active" : "AI Paused (SQL/RSS Mode)"}
+            </button>
           </div>
-          <p className="mt-1">
+
+          <div className="grid gap-3 sm:grid-cols-2 sm:items-end">
+            <div>
+              <label className="mb-1 block text-[11px] font-medium text-[var(--text-secondary)]">
+                Daily AI Request Budget (Safe Free-Tier Cap)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={500}
+                value={aiDailyLimit}
+                onChange={(e) => setAiDailyLimit(Number(e.target.value))}
+                className="surface-card w-full rounded-xl px-3 py-2 text-xs font-bold text-[var(--text-primary)]"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] px-3 py-2">
+              <div>
+                <p className="text-[10px] uppercase text-[var(--text-muted)]">
+                  Used Today
+                </p>
+                <p className="text-xs font-bold text-[var(--text-primary)]">
+                  {aiRequestsToday} / {aiDailyLimit} calls
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetQuota}
+                className="surface-card inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-amber-400"
+              >
+                <RotateCcw className="h-3 w-3" /> Reset
+              </button>
+            </div>
+          </div>
+
+          <div className="h-2 w-full overflow-hidden rounded-full bg-black/30">
+            <div
+              className={cn(
+                "h-full rounded-full transition-all",
+                aiRequestsToday >= aiDailyLimit ? "bg-rose-400" : "bg-emerald-400"
+              )}
+              style={{
+                width: `${Math.min(100, Math.round((aiRequestsToday / Math.max(1, aiDailyLimit)) * 100))}%`,
+              }}
+            />
+          </div>
+
+          <p className="text-[11px] text-[var(--text-muted)]">
             Free Google AI Studio (Gemini 3.5 Flash &amp; 1536-dim{" "}
-            <code>gemini-embedding-001</code>) activates automatically whenever{" "}
-            <code>GOOGLE_GENERATIVE_AI_API_KEY</code> is set. Vercel AI Gateway
-            is also supported anytime via <code>AI_PREFER_GATEWAY=true</code>.
+            <code>gemini-embedding-001</code>) pauses cleanly and drops to SQL/RSS
+            mode if disabled or when daily budget is reached.
           </p>
         </div>
 

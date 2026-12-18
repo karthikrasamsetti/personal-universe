@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { jobListings } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
-import { FAST_MODEL, resolveLanguageModel } from "@/lib/ai";
+import { FAST_MODEL, consumeAiQuota, resolveLanguageModel } from "@/lib/ai";
 
 const DEFAULT_SKILLS = [
   "qa automation",
@@ -61,8 +61,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Job not found" }, { status: 404 });
   }
 
-  // Try AI Gateway first; cleanly fall back to deterministic coaching if AI isn't funded
+  // Try live AI first (respecting daily quota); cleanly fall back to deterministic QA/Perf coaching
   try {
+    const quota = await consumeAiQuota();
+    if (!quota.allowed) {
+      throw new Error(quota.reason ?? "AI quota paused");
+    }
     const { output } = await generateText({
       model: resolveLanguageModel(FAST_MODEL),
       output: Output.object({ schema: CoachSchema }),

@@ -22,6 +22,7 @@ import {
 import { getSessionOrNull } from "@/lib/session";
 import {
   DEFAULT_CHAT_MODEL,
+  consumeAiQuota,
   getAiSetupHint,
   resolveLanguageModel,
   searchKnowledgeBase,
@@ -157,6 +158,26 @@ export async function POST(req: Request) {
     const body = await req.json();
     const messages: UIMessage[] = body.messages ?? [];
     const model: string = body.model || DEFAULT_CHAT_MODEL;
+    const lastUserText = extractLastUserText(messages);
+
+    const quota = await consumeAiQuota();
+    if (!quota.allowed) {
+      const stream = createUIMessageStream({
+        execute: async ({ writer }) => {
+          writer.write({ type: "start" });
+          const fallback = await buildLocalSecondBrainReply(
+            lastUserText,
+            quota.reason ?? "AI budget reached."
+          );
+          const textId = `quota-${Date.now()}`;
+          writer.write({ type: "text-start", id: textId });
+          writer.write({ type: "text-delta", id: textId, delta: fallback });
+          writer.write({ type: "text-end", id: textId });
+          writer.write({ type: "finish" });
+        },
+      });
+      return createUIMessageStreamResponse({ stream });
+    }
 
     const result = streamText({
       model: resolveLanguageModel(model),
@@ -541,8 +562,6 @@ Always use tools when the user asks about their stored notes/journey/vaults, wan
         }),
       },
     });
-
-    const lastUserText = extractLastUserText(messages);
 
     const stream = createUIMessageStream({
       execute: async ({ writer }) => {

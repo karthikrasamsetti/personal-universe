@@ -213,9 +213,13 @@ export const userPreferences = pgTable("user_preferences", {
   displayName: text("display_name").notNull().default("Karthik"),
   defaultCity: text("default_city").notNull().default("Kakinada"),
   defaultRegion: text("default_region").notNull().default("Andhra Pradesh"),
-  preferredModel: text("preferred_model").notNull().default("google/gemini-4-hydrogen"),
-  fastModel: text("fast_model").notNull().default("google/gemini-4-neon-fast"),
+  preferredModel: text("preferred_model").notNull().default("google/gemini-3.5-flash"),
+  fastModel: text("fast_model").notNull().default("google/gemini-3.5-flash-lite"),
   themeMode: text("theme_mode").notNull().default("obsidian"), // obsidian | daylight | saffron
+  aiEnabled: boolean("ai_enabled").notNull().default(true),
+  aiDailyLimit: integer("ai_daily_limit").notNull().default(40),
+  aiRequestsToday: integer("ai_requests_today").notNull().default(0),
+  aiQuotaDate: text("ai_quota_date").notNull().default(""),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

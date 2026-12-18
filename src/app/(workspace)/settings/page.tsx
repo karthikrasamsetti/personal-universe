@@ -15,17 +15,29 @@ async function SettingsContent() {
     .where(eq(userPreferences.id, "owner"))
     .limit(1);
 
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const requestsToday =
+    prefs && prefs.aiQuotaDate === todayKey ? prefs.aiRequestsToday : 0;
+
   return (
     <SettingsClient
       initialPrefs={
-        prefs ?? {
-          displayName: "Karthik",
-          defaultCity: "Kakinada",
-          defaultRegion: "Andhra Pradesh",
-          preferredModel: "google/gemini-4-hydrogen",
-          fastModel: "google/gemini-4-neon-fast",
-          themeMode: "obsidian",
-        }
+        prefs
+          ? {
+              ...prefs,
+              aiRequestsToday: requestsToday,
+            }
+          : {
+              displayName: "Karthik",
+              defaultCity: "Kakinada",
+              defaultRegion: "Andhra Pradesh",
+              preferredModel: "google/gemini-3.5-flash",
+              fastModel: "google/gemini-3.5-flash-lite",
+              themeMode: "obsidian",
+              aiEnabled: true,
+              aiDailyLimit: 40,
+              aiRequestsToday: 0,
+            }
       }
     />
   );

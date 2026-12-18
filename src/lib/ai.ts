@@ -10,6 +10,7 @@ import {
   newsItems,
   notesPosts,
   timelineEvents,
+  userPreferences,
 } from "@/db/schema";
 import {
   AVAILABLE_MODELS,
@@ -42,6 +43,80 @@ export function resolveLanguageModel(
     return google(mapped);
   }
   return modelId;
+}
+
+export async function consumeAiQuota(): Promise<{
+  allowed: boolean;
+  used: number;
+  limit: number;
+  remaining: number;
+  enabled: boolean;
+  reason?: string;
+}> {
+  const db = getDb();
+  const todayKey = new Date().toISOString().slice(0, 10);
+
+  const [prefs] = await db
+    .select()
+    .from(userPreferences)
+    .where(eq(userPreferences.id, "owner"))
+    .limit(1);
+
+  const enabled = prefs?.aiEnabled ?? true;
+  const limit = prefs?.aiDailyLimit ?? 40;
+  const currentUsed =
+    prefs && prefs.aiQuotaDate === todayKey ? prefs.aiRequestsToday : 0;
+
+  if (!enabled) {
+    return {
+      allowed: false,
+      used: currentUsed,
+      limit,
+      remaining: 0,
+      enabled: false,
+      reason:
+        "Live AI is currently paused in Settings. Using instant local SQL/RSS fallback.",
+    };
+  }
+
+  if (currentUsed >= limit) {
+    return {
+      allowed: false,
+      used: currentUsed,
+      limit,
+      remaining: 0,
+      enabled: true,
+      reason: `Daily free-tier AI budget (${limit} calls) reached. Switched to local SQL/RSS fallback—adjust limit anytime in Settings.`,
+    };
+  }
+
+  const nextUsed = currentUsed + 1;
+  await db
+    .insert(userPreferences)
+    .values({
+      id: "owner",
+      aiEnabled: enabled,
+      aiDailyLimit: limit,
+      aiRequestsToday: nextUsed,
+      aiQuotaDate: todayKey,
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: userPreferences.id,
+      set: {
+        aiRequestsToday: nextUsed,
+        aiQuotaDate: todayKey,
+        updatedAt: new Date(),
+      },
+    });
+
+  return {
+    allowed: true,
+    used: nextUsed,
+    limit,
+    remaining: Math.max(0, limit - nextUsed),
+    enabled: true,
+  };
 }
 
 export function getAiSetupHint(error: unknown): string | null {

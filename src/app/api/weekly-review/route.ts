@@ -11,7 +11,7 @@ import {
   techArticles,
 } from "@/db/schema";
 import { getSessionOrNull } from "@/lib/session";
-import { FAST_MODEL, resolveLanguageModel, upsertKnowledgeVector } from "@/lib/ai";
+import { FAST_MODEL, consumeAiQuota, resolveLanguageModel, upsertKnowledgeVector } from "@/lib/ai";
 
 export async function POST(req: Request) {
   const session = await getSessionOrNull();
@@ -114,7 +114,9 @@ export async function POST(req: Request) {
   let mode: "ai-synthesized" | "local-synthesis" = "local-synthesis";
 
   try {
-    const { text } = await generateText({
+    const quota = await consumeAiQuota();
+    if (quota.allowed) {
+      const { text } = await generateText({
       model: resolveLanguageModel(FAST_MODEL),
       prompt: `Write a crisp, encouraging personal weekly review in markdown for Karthik based ONLY on these real 7-day stats and logs:
 Stats: ${JSON.stringify(stats)}
@@ -123,9 +125,10 @@ Posts this week: ${posts7d.slice(0, 5).map((p) => `${p.postType}: ${p.title || p
 Latest journey milestones: ${journeysRecent.slice(0, 3).map((j) => `${j.dateLabel} - ${j.title}`).join(" | ")}
 Keep it structured with bullet points and 2 concrete next-week actions.`,
     });
-    if (text.trim().length > 40) {
-      summaryMarkdown = text.trim();
-      mode = "ai-synthesized";
+      if (text.trim().length > 40) {
+        summaryMarkdown = text.trim();
+        mode = "ai-synthesized";
+      }
     }
   } catch {
     // AI Gateway optional; deterministic synthesis already built

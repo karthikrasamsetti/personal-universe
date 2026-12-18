@@ -13,6 +13,9 @@ const PrefsSchema = z.object({
   preferredModel: z.string().min(1).optional(),
   fastModel: z.string().min(1).optional(),
   themeMode: z.enum(["obsidian", "daylight", "saffron"]).optional(),
+  aiEnabled: z.boolean().optional(),
+  aiDailyLimit: z.number().int().min(1).max(1000).optional(),
+  resetAiQuota: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -48,6 +51,15 @@ export async function PATCH(request: Request) {
     .where(eq(userPreferences.id, "owner"))
     .limit(1);
 
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const nextAiEnabled = parsed.aiEnabled ?? existing?.aiEnabled ?? true;
+  const nextAiDailyLimit = parsed.aiDailyLimit ?? existing?.aiDailyLimit ?? 40;
+  const nextAiRequestsToday = parsed.resetAiQuota
+    ? 0
+    : existing?.aiQuotaDate === todayKey
+      ? (existing?.aiRequestsToday ?? 0)
+      : 0;
+
   const [updated] = await db
     .insert(userPreferences)
     .values({
@@ -59,10 +71,14 @@ export async function PATCH(request: Request) {
       preferredModel:
         parsed.preferredModel ??
         existing?.preferredModel ??
-        "google/gemini-4-hydrogen",
+        "google/gemini-3.5-flash",
       fastModel:
-        parsed.fastModel ?? existing?.fastModel ?? "google/gemini-4-neon-fast",
+        parsed.fastModel ?? existing?.fastModel ?? "google/gemini-3.5-flash-lite",
       themeMode: parsed.themeMode ?? existing?.themeMode ?? "obsidian",
+      aiEnabled: nextAiEnabled,
+      aiDailyLimit: nextAiDailyLimit,
+      aiRequestsToday: nextAiRequestsToday,
+      aiQuotaDate: todayKey,
       updatedAt: new Date(),
     })
     .onConflictDoUpdate({
@@ -75,10 +91,14 @@ export async function PATCH(request: Request) {
         preferredModel:
           parsed.preferredModel ??
           existing?.preferredModel ??
-          "google/gemini-4-hydrogen",
+          "google/gemini-3.5-flash",
         fastModel:
-          parsed.fastModel ?? existing?.fastModel ?? "google/gemini-4-neon-fast",
+          parsed.fastModel ?? existing?.fastModel ?? "google/gemini-3.5-flash-lite",
         themeMode: parsed.themeMode ?? existing?.themeMode ?? "obsidian",
+        aiEnabled: nextAiEnabled,
+        aiDailyLimit: nextAiDailyLimit,
+        aiRequestsToday: nextAiRequestsToday,
+        aiQuotaDate: todayKey,
         updatedAt: new Date(),
       },
     })

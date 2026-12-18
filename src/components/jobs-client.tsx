@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Briefcase,
   RefreshCw,
@@ -14,6 +14,8 @@ import {
   CheckCircle2,
   Trash2,
   Sparkles,
+  FileText,
+  Save,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
@@ -56,6 +58,49 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
   const [skillsInput, setSkillsInput] = useState(
     "QA Automation (4+ yrs), Playwright, Selenium, Cypress, Performance Testing (JMeter, k6), API Testing, AI in QA, LLM Evals, TypeScript, CI/CD"
   );
+  const [expandedPrepId, setExpandedPrepId] = useState<string | null>(null);
+  const [prepDrafts, setPrepDrafts] = useState<Record<string, string>>({});
+  const [savingNotesId, setSavingNotesId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      try {
+        const saved = window.localStorage.getItem("pu_qa_skills");
+        if (saved) setSkillsInput(saved);
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  function updateSkills(val: string) {
+    setSkillsInput(val);
+    try {
+      window.localStorage.setItem("pu_qa_skills", val);
+    } catch {
+      // ignore
+    }
+  }
+
+  async function handleSaveJobNotes(job: JobListing, nextNotes: string) {
+    setSavingNotesId(job.id);
+    try {
+      const res = await fetch("/api/jobs", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: job.id, notes: nextNotes }),
+      });
+      if (res.ok) {
+        setJobs((prev) =>
+          prev.map((j) => (j.id === job.id ? { ...j, notes: nextNotes } : j))
+        );
+        toast.success("Interview prep notes saved!");
+      }
+    } finally {
+      setSavingNotesId(null);
+    }
+  }
   const [coachingJob, setCoachingJob] = useState<JobListing | null>(null);
   const [coachLoading, setCoachLoading] = useState(false);
   const [coachResult, setCoachResult] = useState<{
@@ -386,6 +431,29 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => {
+                      const nextOpen =
+                        expandedPrepId === job.id ? null : job.id;
+                      setExpandedPrepId(nextOpen);
+                      if (nextOpen && prepDrafts[job.id] === undefined) {
+                        setPrepDrafts((p) => ({
+                          ...p,
+                          [job.id]: job.notes || "",
+                        }));
+                      }
+                    }}
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-semibold",
+                      job.notes
+                        ? "bg-emerald-500/15 text-emerald-400"
+                        : "surface-elevated text-[var(--text-secondary)]"
+                    )}
+                  >
+                    <FileText className="h-3 w-3" />
+                    {job.notes ? "Prep Notes ✓" : "Prep"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => handleOpenCoach(job)}
                     className="inline-flex items-center gap-1 rounded-xl bg-amber-400/15 px-2.5 py-1 text-[11px] font-bold text-amber-400 hover:bg-amber-400/25"
                   >
@@ -401,6 +469,40 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
                   </a>
                 </div>
               </div>
+
+              {expandedPrepId === job.id && (
+                <div className="mt-3 space-y-2 border-t border-[var(--border-hairline)] pt-3">
+                  <textarea
+                    rows={3}
+                    value={prepDrafts[job.id] ?? job.notes ?? ""}
+                    onChange={(e) =>
+                      setPrepDrafts((p) => ({ ...p, [job.id]: e.target.value }))
+                    }
+                    placeholder="Track interview rounds (OA / Tech 1 / Perf Design), recruiter details, follow-up dates, or prep topics..."
+                    className="surface-elevated w-full rounded-xl p-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      disabled={savingNotesId === job.id}
+                      onClick={() =>
+                        handleSaveJobNotes(
+                          job,
+                          prepDrafts[job.id] ?? job.notes ?? ""
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-400 px-3 py-1.5 text-[11px] font-bold text-zinc-950 disabled:opacity-60"
+                    >
+                      {savingNotesId === job.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Save className="h-3 w-3" />
+                      )}
+                      Save Prep Notes
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -513,7 +615,7 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
               <input
                 type="text"
                 value={skillsInput}
-                onChange={(e) => setSkillsInput(e.target.value)}
+                onChange={(e) => updateSkills(e.target.value)}
                 placeholder="Your core skills..."
                 className="surface-elevated flex-1 rounded-xl px-3 py-2 text-xs text-[var(--text-primary)]"
               />
@@ -595,6 +697,36 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
                   <p className="text-[var(--text-secondary)]">
                     {coachResult.coach.pitchSummary}
                   </p>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const summaryText = [
+                        `Fit Score: ${coachResult.coach.matchScore}%`,
+                        coachResult.coach.resumeBullets?.length
+                          ? `Resume Highlights:\n- ${coachResult.coach.resumeBullets.join("\n- ")}`
+                          : "",
+                        `Interview Prep:\n- ${coachResult.coach.interviewQuestions.join("\n- ")}`,
+                        `Pitch: ${coachResult.coach.pitchSummary}`,
+                      ]
+                        .filter(Boolean)
+                        .join("\n\n");
+                      const combinedNotes = coachingJob.notes
+                        ? `${coachingJob.notes}\n\n---\n${summaryText}`
+                        : summaryText;
+                      setPrepDrafts((p) => ({
+                        ...p,
+                        [coachingJob.id]: combinedNotes,
+                      }));
+                      await handleSaveJobNotes(coachingJob, combinedNotes);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-400 px-4 py-2 text-xs font-bold text-zinc-950"
+                  >
+                    <Save className="h-3.5 w-3.5" />
+                    Save Fit &amp; Prep to Job Notes
+                  </button>
                 </div>
               </div>
             ) : null}

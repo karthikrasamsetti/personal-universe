@@ -9,6 +9,7 @@ import { ensureInitialDataSeeded } from "@/lib/seed-data";
 import {
   FAST_MODEL,
   DEFAULT_CHAT_MODEL,
+  consumeAiQuota,
   resolveLanguageModel,
   upsertKnowledgeVector,
   getAiSetupHint,
@@ -73,7 +74,8 @@ export async function POST(request: Request) {
 
     // Best-effort AI enrichment (auto-tags + summary + optional teaching outline)
     try {
-      if (parsed.generateTeachingOutline) {
+  const quota = await consumeAiQuota();
+      if (parsed.generateTeachingOutline && quota.allowed) {
         const { output } = await generateText({
           model: resolveLanguageModel(DEFAULT_CHAT_MODEL),
           output: Output.object({ schema: TeachingOutlineSchema }),
@@ -82,7 +84,7 @@ export async function POST(request: Request) {
         teachingOutline = output;
       }
 
-      if (tags.length === 0) {
+      if (tags.length === 0 && quota.allowed) {
         const { output: meta } = await generateText({
           model: resolveLanguageModel(FAST_MODEL),
           output: Output.object({
@@ -161,12 +163,17 @@ export async function PATCH(request: Request) {
 
     if (body.generateTeachingOutline) {
       try {
-        const { output } = await generateText({
-          model: resolveLanguageModel(DEFAULT_CHAT_MODEL),
-          output: Output.object({ schema: TeachingOutlineSchema }),
-          prompt: `Turn this note into a clear, practical software teaching lesson plan:\n\nTitle: ${existing.title}\nNotes: ${existing.content}`,
-        });
-        teachingOutline = output;
+        const quota = await consumeAiQuota();
+        if (!quota.allowed) {
+          aiErrorHint = quota.reason ?? "AI quota limit reached";
+        } else {
+          const { output } = await generateText({
+            model: resolveLanguageModel(DEFAULT_CHAT_MODEL),
+            output: Output.object({ schema: TeachingOutlineSchema }),
+            prompt: `Turn this note into a clear, practical software teaching lesson plan:\n\nTitle: ${existing.title}\nNotes: ${existing.content}`,
+          });
+          teachingOutline = output;
+        }
       } catch (err) {
         aiErrorHint = getAiSetupHint(err) ?? "AI outline generation failed";
       }
