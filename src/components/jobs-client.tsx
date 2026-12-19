@@ -18,9 +18,11 @@ import {
   Save,
   LayoutGrid,
   List,
+  Brain,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatRelativeDate } from "@/lib/utils";
+import { QaFlashcardDrill } from "@/components/qa-flashcard-drill";
 
 type JobListing = {
   id: string;
@@ -44,6 +46,7 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
   const [jobs, setJobs] = useState<JobListing[]>(initialJobs);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [boardView, setBoardView] = useState<"list" | "board">("list");
+  const [drillOpen, setDrillOpen] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -245,8 +248,17 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
+            onClick={() => setDrillOpen(true)}
+            className="pressable surface-elevated inline-flex items-center gap-1.5 rounded-2xl border border-sky-400/30 px-4 py-2.5 text-xs font-semibold text-sky-400 hover:border-sky-400/60"
+          >
+            <Brain className="h-4 w-4" />
+            QA Drill
+          </button>
+
+          <button
+            type="button"
             onClick={() => setModalOpen(true)}
-            className="surface-elevated inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
+            className="pressable surface-elevated inline-flex items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-semibold text-[var(--text-primary)]"
           >
             <Plus className="h-4 w-4 text-amber-400" />
             Add Role
@@ -864,6 +876,7 @@ export function JobsClient({ initialJobs }: { initialJobs: JobListing[] }) {
           </div>
         </div>
       )}
+      <QaFlashcardDrill open={drillOpen} onClose={() => setDrillOpen(false)} />
     </div>
   );
 }

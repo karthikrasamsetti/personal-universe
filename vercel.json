@@ -3,6 +3,9 @@
   "functions": {
     "src/app/api/schedules/daily-pulse/route.ts": {
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    },
+    "src/app/api/schedules/nightly-digest/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
     }
   },
   "schedules": {
@@ -10,6 +13,11 @@
       "schedule": "0 7,19 * * *",
       "timezone": "Asia/Kolkata",
       "function": "api/schedules/daily-pulse"
+    },
+    "nightly-digest": {
+      "schedule": "30 21 * * *",
+      "timezone": "Asia/Kolkata",
+      "function": "api/schedules/nightly-digest"
     }
   }
 }

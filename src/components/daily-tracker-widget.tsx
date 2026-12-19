@@ -11,10 +11,12 @@ import {
   Loader2,
   Sparkles,
   CheckCircle2,
+  History,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { VoiceMicButton } from "@/components/voice-mic-button";
+import { MonthlyLedgerDrawer } from "@/components/monthly-ledger-drawer";
 
 export type HealthLog = {
   id: string;
@@ -48,6 +50,7 @@ export function DailyTrackerWidget({
   monthlyBudget?: number;
 }) {
   const [tab, setTab] = useState<"voice" | "health" | "budget">("voice");
+  const [ledgerOpen, setLedgerOpen] = useState(false);
   const [health, setHealth] = useState<HealthLog[]>(initialHealth);
   const [expenses, setExpenses] = useState<ExpenseLog[]>(initialExpenses);
 
@@ -270,7 +273,16 @@ export function DailyTrackerWidget({
             Daily Voice, Weight &amp; Budget OS
           </h2>
         </div>
-        <div className="flex gap-1 rounded-xl bg-black/20 p-1">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setLedgerOpen(true)}
+            className="pressable surface-elevated inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[10px] font-bold text-sky-400 hover:border-sky-400/40"
+            title="Open Full Month Ledger & CSV Export"
+          >
+            <History className="h-3 w-3" /> Ledger
+          </button>
+          <div className="flex gap-1 rounded-xl bg-black/20 p-1">
           {[
             { id: "voice", label: "Voice", icon: Mic },
             { id: "health", label: "Weight", icon: Scale },
@@ -294,6 +306,7 @@ export function DailyTrackerWidget({
               </button>
             );
           })}
+        </div>
         </div>
       </div>
 
@@ -698,6 +711,15 @@ export function DailyTrackerWidget({
           </div>
         </div>
       )}
+      <MonthlyLedgerDrawer
+        open={ledgerOpen}
+        onClose={() => setLedgerOpen(false)}
+        expenses={expenses}
+        health={health}
+        monthlyBudget={monthlyBudget}
+        targetWeightKg={targetWeightKg}
+        onDelete={handleDelete}
+      />
     </section>
   );
 }
