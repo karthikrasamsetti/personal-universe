@@ -387,3 +387,23 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   userAgent: text("user_agent").notNull().default(""),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+export const dailyTasks = pgTable("daily_tasks", {
+  id: text("id").primaryKey(),
+  title: text("title").notNull(),
+  domain: text("domain").notNull().default("office"), // office | personal
+  priority: text("priority").notNull().default("normal"), // must | normal
+  dueDate: text("due_date").notNull(), // YYYY-MM-DD (IST)
+  note: text("note").notNull().default(""),
+  completed: boolean("completed").notNull().default(false),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const dailyCheckins = pgTable("daily_checkins", {
+  id: text("id").primaryKey(), // YYYY-MM-DD (IST)
+  winNote: text("win_note").notNull().default(""),
+  tomorrowFocus: text("tomorrow_focus").notNull().default(""),
+  confidence: integer("confidence").notNull().default(3), // 1..5
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});

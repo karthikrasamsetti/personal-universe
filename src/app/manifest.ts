@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Universe",
     description:
       "Private Mobile-First AI OS for Sports, Tollywood, Janasena, Kakinada, Weight & Budget, and QA/AI Engineering.",
-    start_url: "/pulse",
+    start_url: "/today",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

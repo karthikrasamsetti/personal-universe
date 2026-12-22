@@ -28,6 +28,7 @@ import {
   Maximize2,
   Zap,
   Globe,
+  CheckSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 import { authClient } from "@/lib/auth-client";
@@ -39,6 +40,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import type { WeatherSnapshot } from "@/lib/weather";
 
 const NAV_ITEMS = [
+  { href: "/today", label: "Today", icon: CheckSquare },
   { href: "/pulse", label: "Pulse", icon: Newspaper },
   { href: "/vaults", label: "Vaults", icon: Compass },
   { href: "/tech", label: "Tech", icon: Cpu },
@@ -50,9 +52,10 @@ const NAV_ITEMS = [
   { href: "/ai", label: "AI Lab", icon: BrainCircuit },
 ];
 
-const PRIMARY_DESKTOP_HREFS = ["/pulse", "/vaults", "/jobs", "/studio", "/ai"];
+const PRIMARY_DESKTOP_HREFS = ["/today", "/pulse", "/vaults", "/jobs", "/studio"];
 
 const SIDE_HUBS = [
+  { href: "/ai", label: "AI Lab", icon: BrainCircuit, desc: "Chat with Second Brain & live RAG" },
   { href: "/tech", label: "Tech Radar", icon: Cpu, desc: "AI, Playwright & engineering news" },
   { href: "/watchlist", label: "Watchlist Queue", icon: BookmarkCheck, desc: "Movies, matches & books" },
   { href: "/journey", label: "Portfolio & Journey", icon: Route, desc: "GitHub, LinkedIn, apps & timeline" },
@@ -246,7 +249,7 @@ export function AppShell({
       )}
       {/* Floating Top OS Dock */}
       <div className="sticky top-0 z-40 px-3 pt-2.5 sm:px-6 sm:pt-3">
-        <header className="surface-dock mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-2xl px-3 py-2 shadow-xl sm:gap-3 sm:px-3.5 sm:py-2.5">
+        <header className="surface-dock mx-auto flex max-w-7xl items-center justify-between gap-2 rounded-2xl px-3 py-2 sm:gap-3 sm:px-3.5 sm:py-2.5">
           {/* Brand + Live Location/Temp Subtitle */}
           <div className="flex shrink-0 items-center gap-2">
             <Link href="/pulse" className="flex items-center gap-2">
@@ -373,7 +376,7 @@ export function AppShell({
       {/* Mobile 5-Slot Bottom Dock + More Apps Drawer */}
       <nav className="surface-dock safe-bottom fixed inset-x-2 bottom-2 z-40 grid grid-cols-5 gap-1 rounded-2xl p-1.5 shadow-2xl md:hidden">
         {NAV_ITEMS.filter((it) =>
-          ["/pulse", "/vaults", "/jobs", "/studio"].includes(it.href)
+          ["/today", "/pulse", "/vaults", "/jobs"].includes(it.href)
         ).map((item) => {
           const Icon = item.icon;
           const active =
@@ -439,7 +442,7 @@ export function AppShell({
 
             <div className="grid grid-cols-3 gap-2.5">
               {NAV_ITEMS.filter((it) =>
-                ["/ai", "/tech", "/watchlist", "/journey", "/graph"].includes(
+                ["/studio", "/ai", "/tech", "/watchlist", "/journey", "/graph"].includes(
                   it.href
                 )
               ).map((item) => {
